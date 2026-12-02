@@ -365,11 +365,11 @@ export class ModelApiService implements ModelApiPort {
       .pipe(timeout(this.requestTimeout));
   }
 
-  generateAASX(rdfContent: string, sourceLocation?: string): Observable<string> {
+  generateAASX(rdfContent: string, sourceLocation?: string): Observable<any> {
     const {formData, uri} = this.createAspectModelFormData(rdfContent);
     return this.http.post(`${this.serviceUrl}${this.api.generate}/aasx`, formData, {
       headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
-      responseType: 'text',
+      responseType: 'blob',
     });
   }
 
