@@ -75,7 +75,7 @@ export class AASXGenerationModalComponent {
         takeUntilDestroyed(this.destroyRef),
         first(),
         tap(content => {
-          const contentTypes = {aasx: 'text/aasx', xml: 'text/xml', json: 'application/json'};
+          const contentTypes = {aasx: 'application/aas+zip', xml: 'text/xml', json: 'application/json'};
           const file = new Blob([content], {type: contentTypes[selectedFormat]});
 
           const aspectName = currentFile.name.endsWith('.ttl') ? currentFile.name.slice(0, -4) : currentFile.name;
