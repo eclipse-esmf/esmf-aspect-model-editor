@@ -747,13 +747,15 @@ describe('ModelApiService', () => {
     beforeEach(() => configureTestBed());
 
     it('should generate the AASX file', () => {
-      let result: string;
+      let result: Blob;
       service.generateAASX('<ttl content>', 'file:///source.ttl').subscribe(value => (result = value));
 
+      const aasx = new Blob(['<aasx content>'], {type: 'application/octet-stream'});
       const req = httpMock.expectOne(`${generateUrl}/aasx`);
-      req.flush('<aasx content>');
+      expect(req.request.responseType).toBe('blob');
+      req.flush(aasx);
 
-      expect(result).toBe('<aasx content>');
+      expect(result).toBe(aasx);
     });
   });
 
