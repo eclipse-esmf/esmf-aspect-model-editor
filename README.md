@@ -83,7 +83,7 @@ The folder is only needed for release builds (`pnpm run build:tauri`), which fai
 They add it as bundle resource via `core/src-tauri/tauri.bundle-backend.<os>.conf.json` (see `core/utils/tauri-build.mjs`) and start the bundled backend automatically.
 Use this script instead of `tauri build` directly, otherwise the backend is missing in the app.
 
-In development mode (`pnpm run start:desktop`) the folder is not required and the bundled backend is **not** started; the app expects a backend that you started yourself on port `9090`.
+In development mode (`pnpm run start:tauri`) the folder is not required and the bundled backend is **not** started; the app expects a backend that you started yourself on port `9090`.
 
 #### Run As Desktop (Tauri)
 
@@ -94,7 +94,7 @@ The command is the same on macOS, Linux and Windows:
 cd core
 
 pnpm install
-pnpm run start:desktop
+pnpm run start:tauri
 ```
 
 Make sure the backend is running on port `9090` before working with models (see above).
@@ -221,6 +221,8 @@ Use the first command to check that everything builds.
 Use the second one to try the app afterwards on a Linux x86_64 machine or VM (on a Mac e.g. an x86_64 Ubuntu VM; an ARM VM does not run the bundles):
 
 ```bash
+cd docker-build
+
 chmod +x ./*.AppImage && ./*.AppImage
 # or
 sudo apt install ./*.deb
