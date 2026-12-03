@@ -757,12 +757,12 @@ describe('ModelApiService', () => {
     });
   });
 
-  describe('generatetAASasXML', () => {
+  describe('generateAASasXML', () => {
     beforeEach(() => configureTestBed());
 
     it('should generate the AAS as XML', () => {
       let result: string;
-      service.generatetAASasXML('<ttl content>', 'file:///source.ttl').subscribe(value => (result = value));
+      service.generateAASasXML('<ttl content>', 'file:///source.ttl').subscribe(value => (result = value));
 
       const req = httpMock.expectOne(`${generateUrl}/aas-xml`);
       req.flush('<xml content>');
