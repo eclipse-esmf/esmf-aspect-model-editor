@@ -1008,7 +1008,7 @@
     },
     "github": {
       "title": "GitHub-Quellen",
-      "description": "Schreibgeschützte Aspect Models aus GitHub-Repositories, z. B. um gemeinsame Modelle zu referenzieren.",
+      "description": "Schreibgeschützte Aspect Models aus GitHub-Repositories, z. B. um von anderen Teams veröffentlichte Modelle zu referenzieren.",
       "hint": "Modelle aus GitHub sind schreibgeschützt. Ihre Elemente sehen Sie in der Seitenleiste und können sie referenzieren, aber nicht öffnen oder ändern. Updates werden nur geladen, wenn Sie auf „Aktualisieren“ klicken.",
       "listTitle": "Repositories",
       "empty": "Noch keine Repositories hinzugefügt.",
