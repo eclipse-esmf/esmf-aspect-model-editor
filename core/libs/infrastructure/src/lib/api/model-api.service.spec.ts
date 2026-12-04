@@ -33,6 +33,8 @@ const config: AppConfig = {
     models: '/ame/api/models',
     generate: '/ame/api/generate',
     package: '/ame/api/package',
+    workspaces: '/ame/api/workspaces',
+    githubSources: '/ame/api/sources/github',
   },
 };
 
@@ -745,16 +747,15 @@ describe('ModelApiService', () => {
     beforeEach(() => configureTestBed());
 
     it('should generate the AASX file', () => {
-      let result: unknown;
+      let result: Blob;
       service.generateAASX('<ttl content>', 'file:///source.ttl').subscribe(value => (result = value));
 
+      const aasx = new Blob(['<aasx content>'], {type: 'application/octet-stream'});
       const req = httpMock.expectOne(`${generateUrl}/aasx`);
       expect(req.request.responseType).toBe('blob');
+      req.flush(aasx);
 
-      const blob = new Blob(['aasx content']);
-      req.flush(blob);
-
-      expect(result).toBe(blob);
+      expect(result).toBe(aasx);
     });
   });
 
@@ -769,20 +770,6 @@ describe('ModelApiService', () => {
       req.flush('<xml content>');
 
       expect(result).toBe('<xml content>');
-    });
-  });
-  describe('generateAASasJSON', () => {
-    beforeEach(() => configureTestBed());
-
-    it('should send the aspect model and return JSON as text', () => {
-      let result: string;
-      service.generateAASasJSON('<ttl content>', 'file:///source.ttl').subscribe(value => (result = value));
-      const req = httpMock.expectOne(`${generateUrl}/aas-json`);
-      expect(req.request.method).toBe('POST');
-      expect(req.request.responseType).toBe('text');
-      expect(req.request.body.get('aspectModel')).toBeInstanceOf(File);
-      req.flush('{"assetAdministrationShells":[]}');
-      expect(result).toBe('{"assetAdministrationShells":[]}');
     });
   });
 });

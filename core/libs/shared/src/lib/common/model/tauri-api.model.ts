@@ -45,4 +45,14 @@ export interface TauriApi {
   copyToClipboard(text: string): void;
   /** The workspace models open in each window. Optional: older shells do not report them. */
   getOpenModels?(): Promise<OpenModelsSnapshot>;
+  pickDirectory?(title?: string): Promise<string | null>;
+  githubTokenSet?(host: string, token: string): Promise<GithubTokenInfo>;
+  githubTokenDelete?(host: string): Promise<void>;
+  githubTokenInfo?(host: string): Promise<GithubTokenInfo>;
+  githubSourceAction?<T = unknown>(id: string, host: string, action: 'check' | 'sync'): Promise<T>;
+}
+
+export interface GithubTokenInfo {
+  stored: boolean;
+  persistent: boolean;
 }
