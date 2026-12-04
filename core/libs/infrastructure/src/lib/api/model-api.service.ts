@@ -94,7 +94,6 @@ export class ModelApiService implements ModelApiPort {
     );
   }
 
-  /** `targetWorkspace` is only used for new files; existing files are saved where they are. */
   saveAspectModel(rdfContent: string, aspectModelUrn: string, absoluteModelName?: string, targetWorkspace?: string): Observable<string> {
     if (absoluteModelName && RdfNamingUtil.splitRdfIntoChunks(absoluteModelName)[2] === 'new-model.ttl') {
       return throwError(() => ({
@@ -409,7 +408,6 @@ export class ModelApiService implements ModelApiPort {
   }
 }
 
-/** The `workspace` query parameter selecting the workspace of workspace-wide operations; omitted for the default. */
 function workspaceParam(workspace?: string): Record<string, string> {
   return workspace ? {workspace} : {};
 }

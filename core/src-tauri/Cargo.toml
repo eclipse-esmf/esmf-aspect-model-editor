@@ -32,7 +32,7 @@ tokio = { version = "1", features = ["full"] }
 dirs = "5"
 # Random token that authenticates the UI against the backend sidecar.
 getrandom = "0.3"
-# Stores GitHub access tokens in the credential store of the operating system.
+reqwest = { version = "0.13", default-features = false, features = ["http2"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 [dev-dependencies]

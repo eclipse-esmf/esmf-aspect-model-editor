@@ -26,9 +26,7 @@ import {FileStatus, SidebarStateService} from '../../sidebar-state.service';
 import {WorkspaceDeletionService} from '../workspace-deletion/workspace-deletion.service';
 import {WorkspaceMigrateComponent} from '../workspace-migrate/workspace-migrate.component';
 
-/** The files of one source (workspace or GitHub repository), grouped by namespace. */
 export interface SourceGroup {
-  /** Stable key; `''` for files without a known source (e.g. an older backend). */
   key: string;
   source?: ModelSource;
   readOnly: boolean;
@@ -73,10 +71,6 @@ export class WorkspaceFileListComponent {
   public readonly searchString = signal('');
   public readonly collapsedSources = signal<ReadonlySet<string>>(new Set());
 
-  /**
-   * Workspaces first (default workspace on top), then GitHub sources, each with its namespaces in alphabetical order.
-   * With a single source the headers are hidden and the list looks like before.
-   */
   public readonly groups = computed<SourceGroup[]>(() => {
     const sources = this.modelSources.sources();
     const order = [...sources].sort((a, b) => rank(a) - rank(b));
@@ -206,7 +200,6 @@ export class WorkspaceFileListComponent {
     return !(file.outdated || file.errored || this.isReadOnly(file));
   }
 
-  /** Explains why "Open" is disabled for files of GitHub sources. */
   public openTooltip(): string {
     return this.isReadOnly(this.menuSelection()?.file)
       ? this.translate.translateService.translate('modelSources.sidebar.readOnlyOpen')
@@ -363,7 +356,6 @@ export class WorkspaceFileListComponent {
       });
   }
 
-  /** Files of GitHub sources are copied as link to the file in the repository, all others as local path. */
   private copyLocation(file: FileStatus, localPath: string) {
     const url = this.githubFileUrl(file, localPath);
     this.copyToClipboard(url ?? localPath, url ? 'sidebar.fileMenu.copiedGithubUrl' : 'sidebar.fileMenu.copiedFilePath');
@@ -430,7 +422,6 @@ export class WorkspaceFileListComponent {
     return this.showSourceHeaders() && this.collapsedSources().has(key) && !this.searchString();
   }
 
-  /** Files of GitHub sources are only shown in the element list; they cannot be opened in the editor. */
   public isReadOnly(file: FileStatus | undefined): boolean {
     return !!file?.source?.readOnly;
   }
@@ -450,7 +441,6 @@ export class WorkspaceFileListComponent {
       : tooltip;
   }
 
-  /** Where the file comes from; files of GitHub sources are read-only. */
   public sourceTooltip(file: FileStatus): string {
     const source = file.source;
     if (!source) return '';

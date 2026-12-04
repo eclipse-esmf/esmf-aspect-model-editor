@@ -25,7 +25,6 @@ export abstract class ModelApiPort {
    */
   abstract fetchAllAspectMetaModel(fileEntries: Array<FileEntry>): Observable<Array<FileInformation>>;
   abstract fetchFormatedAspectModel(rdfContent: string, sourceLocation?: string): Observable<string>;
-  /** `targetWorkspace` selects the workspace of a new file; existing files are saved where they are. */
   abstract saveAspectModel(
     rdfContent: string,
     aspectModelUrn: string,

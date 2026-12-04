@@ -691,7 +691,6 @@ export class FileHandlingService implements FileHandlingPort {
   }
 
   private updateAffectedModels(models: RdfModel[], originalNamespace: string, newNamespace: string): Observable<RdfModel[]> {
-    // models of read-only (GitHub) sources cannot be changed
     const writableModels = models.filter(model => !this.modelSources.isReadOnlyLocation(model.getSourceLocation()));
     const requests = writableModels.map(model => {
       const alias = model.getAliasByNamespace(`${originalNamespace}#`);
