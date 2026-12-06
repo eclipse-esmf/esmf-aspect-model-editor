@@ -11,11 +11,14 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import {ModelSource} from './model-sources';
+
 export interface ModelData {
   name: string;
   existing: boolean;
   version: string;
   aspectModelUrn: string;
+  source?: ModelSource;
 }
 
 export interface WorkspaceStructure {
