@@ -5,7 +5,7 @@
 - [Technologies](#technologies)
 - [Project architecture](#project-architecture)
 - [Code key points](#code-key-points)
-- [how `model-loader.service.ts` works](#how-model-loaderservicets-works)
+- [How `model-loader.service.ts` works](#how-model-loaderservicets-works)
 
 ## Technologies
 
@@ -19,7 +19,7 @@ To start contributing you need to have a basic knowledge about:
   - [N3 Util](https://rdf.js.org/N3.js/docs/N3Util.html) - Utils to easy work with what n3 and RDF offers
 - [SAMM](https://eclipse-esmf.github.io/samm-specification/2.2.0/index.html) - Library upon RDF
 - MaxGraph - Library to create interactive UI graphs
-  - [Deprecated Github Repository](https://github.com/jgraph/mxgraph?tab=readme-ov-file) - here can be fund examples on how things are done
+  - [Deprecated Github Repository](https://github.com/jgraph/mxgraph?tab=readme-ov-file) - here can be found examples on how things are done
   - [MaxGraph Github Repository](https://github.com/maxGraph/maxGraph) - this repository is open source and was taken by the community. The progress is slow but at least there is a progress
 - [Aspect Model Loader]() - _Documentation to be made_
 - [Tauri](https://v2.tauri.app/) - Technology used to run the frontend application as a lightweight native desktop application (Rust backend)
@@ -42,52 +42,39 @@ The main structure of interest is
       - lib.rs
       - main.rs
       - menu.rs
+      - session.rs
   - libs
-    - aspect-explorer
-    - aspect-model-loader _(library extracted from [Aspect Model Loader]() which will be removed in the future from this project and be imported as a library)_
-    - cache
-      - src/lib
-        - [loaded-files.service.ts](#loaded-filesservicets)
-    - connection
-      - src/lib
-        - multi-shape-connection-handlers
-        - single-shape-connection-handlers
+    - domain
     - editor
-    - instantiator _(will be removed and it's files will be moved in other appropriate service)_
-    - loader-filters
-    - meta-model _(which is not an appropriate name now. it's contents should be moved or the library renamed)_
-    - max-graph
-    - namespace-manager
-    - rdf _(should be checked and if possible, removed)_
-    - settings-dialog
+    - esmf
+    - graph
+    - infrastructure
+    - search
+    - settings
     - shared
     - sidebar
-    - vocabulary _(should be removed)_
+    - workbench
 
 ### apps -> ame
 
-Contains only the container type components and the routing system
+Contains the application components, configuration and routing system.
 
 ### src-tauri
 
 Contains all native Rust code and configuration for the Tauri desktop application. It manages native menus, multi-window lifecycles, backend binary execution, and bidirectional IPC with the Angular frontend.
 
-### libs -> aspect-explorer
+### libs -> domain
 
-- `rdf-list` contains helper functions to create rdf:list types in RDF (N3 Store). It was created to work with SAMM elements
-- `rdf-node` contains helper functions to add new entries in N3 Store. It was created to work with SAMM elements
-- `visitor` contains services designed to export SAMM elements in rdf format. Every service handles it's element and it's children
+Contains model state, sessions, ports and loader filters.
 
-### libs -> loaded-files.service.ts
-
-This service it's a cache for the loaded files. It contains helper functions based on the loaded files and the elements inside those. Every file is of type `NamespaceFile`.
+`src/lib/model-session/loaded-files.service.ts` is a cache for the loaded files. It contains helper functions based on the loaded files and the elements inside those. Every file is of type `NamespaceFile`.
 
 `NamespaceFile` keeps track of the elements inside the file, elements inside the N3 Store, name and namespace.
 
-### libs -> connection
+`src/lib/loader-filters` contains the functionalities for the filtered graphs.
 
-- `multi-shape-connection-handlers` contains the services responsible with the connection between 2 elements in MaxGraph and in the elements from `aspect-model-loader`
-- `single-shape-connection-handlers` contains the services responsible for the +(plus) button from an MaxGraph element.
+- One of the filters is `properties-filter` which focuses on properties and entities.
+- The `default-filter` is the base one where all elements are displayed
 
 ### libs -> editor
 
@@ -96,28 +83,54 @@ Besides the dialog components there are 2 main section from the interface
 1. `editor-dialog` which contains the forms from the right sidebar when an element is double clicked
 2. `editor-toolbar` which contains the functionalities from the toolbar, like exports...
 
-### libs -> loader-filters
+### libs -> esmf
 
-This library contains the functionalities for the filtered graphs.
+Contains the aspect model loader, metamodel, instantiator, visitors and vocabulary.
 
-- One of the filters is `property-filter` which displays only `properties` and `entities`.
-- The `default-filter` is the base one where all elements are displayed
+### libs -> graph
 
-### libs -> maxGraph
+`src/lib/connection` contains the connection handlers:
+
+- `multi-shape-connection-handlers` contains the services responsible with the connection between 2 elements in MaxGraph and in the elements from `aspect-model-loader`
+- `single-connection-handlers` contains the services responsible for the +(plus) button from an MaxGraph element.
+
+`src/lib/max-graph` contains the MaxGraph services and renderers:
 
 - `services -> render-models`: services used when an element is updated.
 - `max-graph.service.ts`: services which services as a wrapper for maxGraph with functionalities created for SAMM elements
 - `max-graph-shape-overlay.service.ts`: service which creates and updates the `+` button(s) from an element
 - `max-graph-setup.service.ts`: this services serve a an init for maxGraph. Sets the layout and the boundaries of the graph scene
-- `maxgraph-renderer.service.ts`: used when a model is loaded. It is based on BFS to get on every element and render them and their connections
+- `renderers/max-graph-renderer.ts`: renders a model and its connections when a model is loaded.
 
-### namespace-manager
+### libs -> infrastructure
 
-- this library is about the components used for exporting and importing namespaces from and in workspace
+`src/lib/aspect-exporter` contains the RDF export helpers:
 
-### sidebar
+- `rdf-list` contains helper functions to create rdf:list types in RDF (N3 Store). It was created to work with SAMM elements
+- `rdf-node` contains helper functions to add new entries in N3 Store. It was created to work with SAMM elements
+- `visitor` contains services designed to export SAMM elements in rdf format. Every service handles it's element and it's children
 
-- here resides all functionalities regarding workspace and new elements
+`src/lib/namespace-manager` contains components used for exporting and importing namespaces from and in workspace. The library also contains backend API, RDF and instantiator code.
+
+### libs -> search
+
+Contains element and file search components and state.
+
+### libs -> settings
+
+Contains settings components, services and strategies.
+
+### libs -> shared
+
+Contains shared components, contracts, utilities and test helpers.
+
+### libs -> sidebar
+
+Here resides all functionalities regarding workspace and new elements.
+
+### libs -> workbench
+
+Contains the application shell, editor canvas and startup components and services.
 
 ## Code key points
 
@@ -182,7 +195,7 @@ _n3:21 rdf:first :property2;
        rdf:rest rdf:nil .
 ```
 
-## how `model-loader.service.ts` works
+## How `model-loader.service.ts` works
 
 - for models which doesn't import elements from other models
   1. The file content is parsed by aspect-model-loader and creates the elements (DefaultAspect, DefaultProperty, etc...)

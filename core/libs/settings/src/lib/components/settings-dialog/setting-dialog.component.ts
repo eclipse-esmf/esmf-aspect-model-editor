@@ -49,11 +49,8 @@ export type SettingsSectionId =
   | 'namespaceConfiguration'
   | 'copyrightHeaderConfiguration';
 
-/** Sections without fields of the settings form. */
 export const FORMLESS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['workspaces', 'githubSources']);
-/** Sections whose actions (add, sync, …) run immediately and do not need "Apply". */
 export const IMMEDIATE_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['githubSources']);
-/** Sections that apply to the whole application instead of the loaded model. */
 export const APPLICATION_SECTIONS: ReadonlySet<SettingsSectionId> = new Set([
   'automatedWorkflow',
   'editorConfiguration',
@@ -369,7 +366,6 @@ export class SettingDialogComponent implements DialogCloseRequestHandler {
     this.applyWorkspaceChanges();
   }
 
-  /** Runs the queued workspace changes; they continue in the background when the dialog closes (OK). */
   private applyWorkspaceChanges(): void {
     if (!this.workspacesDraft.hasChanges()) return;
     this.workspacesDraft.apply().subscribe({

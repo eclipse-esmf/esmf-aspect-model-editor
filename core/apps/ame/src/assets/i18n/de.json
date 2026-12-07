@@ -142,7 +142,7 @@
   "generateDocumentMenu": {
     "generateHtmlDocument": "HTML-Dokumentation generieren",
     "generateOpenapiSpecification": "OpenAPI-Spezifikation generieren",
-    "generateAasxXml": "AASX/XML generieren"
+    "generateAasxXmlJson": "AASX/XML/JSON generieren"
   },
   "downloadJsonMenu": {
     "generateSampleJsonPayload": "Beispiel-JSON-Payload generieren",
@@ -166,7 +166,7 @@
     "cancel": "Abbrechen"
   },
   "generateAasxDialog": {
-    "title": "AASX generieren",
+    "title": "AAS generieren",
     "outputFileFormat": "Ausgabedateiformat",
     "generating": "Wird generiert...",
     "cancel": "Abbrechen",
@@ -941,7 +941,7 @@
       "htmlDocumentation": "HTML-Dokumentation",
       "openApiSpecification": "OpenAPI-Spezifikation",
       "asyncApiSpecification": "AsyncAPI-Spezifikation",
-      "aasxXml": "AASX / XML",
+      "aasxXmlJson": "AASX / XML / JSON",
       "sampleJsonPayload": "Beispiel-JSON-Payload",
       "jsonSchema": "JSON Schema",
       "diagram": "Diagramm (SVG / PNG)",
@@ -1027,7 +1027,7 @@
     },
     "github": {
       "title": "GitHub-Quellen",
-      "description": "Schreibgeschützte Aspect Models aus GitHub-Repositories, z. B. um gemeinsame Modelle zu referenzieren.",
+      "description": "Schreibgeschützte Aspect Models aus GitHub-Repositories, z. B. um von anderen Teams veröffentlichte Modelle zu referenzieren.",
       "hint": "Modelle aus GitHub sind schreibgeschützt. Ihre Elemente sehen Sie in der Seitenleiste und können sie referenzieren, aber nicht öffnen oder ändern. Updates werden nur geladen, wenn Sie auf „Aktualisieren“ klicken.",
       "listTitle": "Repositories",
       "empty": "Noch keine Repositories hinzugefügt.",

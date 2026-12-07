@@ -18,7 +18,6 @@ export interface ModelData {
   existing: boolean;
   version: string;
   aspectModelUrn: string;
-  /** The workspace or GitHub source containing the file. */
   source?: ModelSource;
 }
 

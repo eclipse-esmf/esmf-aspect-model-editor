@@ -18,15 +18,9 @@ import {TranslocoService} from '@jsverse/transloco';
 import {catchError, EMPTY, Observable, of, switchMap, tap} from 'rxjs';
 
 export const GITHUB_UPDATE_CHECK_KEY = 'ame.githubSources.lastUpdateCheck';
-/** Windows opened shortly after each other share one check. */
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
-/** Notifications about updates stay long enough to be noticed; the settings also show available updates. */
 const NOTIFICATION_TIMEOUT_MS = 30_000;
 
-/**
- * Checks the GitHub sources for newer commits after startup and offers to synchronize them.
- * Nothing is downloaded without the user clicking the notification.
- */
 @Injectable({providedIn: 'root'})
 export class GithubUpdateCheckService {
   private readonly store = inject(ModelSourcesStore);
@@ -84,7 +78,7 @@ export class GithubUpdateCheckService {
     try {
       localStorage.setItem(GITHUB_UPDATE_CHECK_KEY, String(now));
     } catch {
-      // storage unavailable: every window checks
+      return;
     }
   }
 }

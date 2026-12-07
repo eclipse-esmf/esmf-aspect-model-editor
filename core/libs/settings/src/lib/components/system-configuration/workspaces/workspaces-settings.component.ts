@@ -20,14 +20,10 @@ import {MatTooltip} from '@angular/material/tooltip';
 import {TranslocoDirective, TranslocoService} from '@jsverse/transloco';
 import {WorkspacesDraftService} from '../../../services/workspaces-draft.service';
 
-/**
- * Local workspaces: the default `models` folder is always there; more folders can be added. Changes are only queued in
- * the {@link WorkspacesDraftService} and run when the settings dialog is confirmed with Apply or OK.
- */
 @Component({
   selector: 'ame-workspaces-settings',
   templateUrl: './workspaces-settings.component.html',
-  styleUrls: ['../model-sources.scss'],
+  styleUrls: ['./workspaces-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButton, MatIconButton, MatIcon, MatTooltip, TranslocoDirective],
 })

@@ -24,7 +24,6 @@
       <span>{{ t('modelSources.github.hint') }}</span>
     </div>
 
-    <!-- 1. Add a repository: one field, the details are optional -->
     <section class="sources__card" data-testid="github-add-card">
       <div class="sources__add">
         <mat-form-field class="sources__grow" appearance="outline" subscriptSizing="dynamic">
@@ -100,7 +99,6 @@
       }
     </section>
 
-    <!-- 2. The repositories: state + the one useful action, everything else in the menu -->
     <div class="sources__header">
       <h4 class="sources__subtitle">{{ t('modelSources.github.listTitle') }}</h4>
       @if (sources().length) {
@@ -172,7 +170,6 @@
       }
     </div>
 
-    <!-- 3. Access token: only needed for private repositories -->
     <h4 class="sources__subtitle">{{ t('modelSources.token.title') }}</h4>
     @if (canStoreTokens) {
       <p class="sources__note">{{ t('modelSources.token.hint') }}</p>

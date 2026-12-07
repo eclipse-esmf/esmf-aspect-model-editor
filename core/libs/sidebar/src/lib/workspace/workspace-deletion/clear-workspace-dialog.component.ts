@@ -31,15 +31,12 @@ export interface ClearWorkspaceOption {
 
 export interface ClearWorkspaceDialogData {
   fileCount: number;
-  /** The workspaces to choose from; empty if there is only one. */
   workspaces?: ClearWorkspaceOption[];
-  /** Preselected workspace path. */
   selected?: string | null;
 }
 
 export interface ClearWorkspaceDialogResult {
   backup: boolean;
-  /** The workspace to clear; undefined if there is only one. */
   workspace?: string;
 }
 
@@ -79,7 +76,6 @@ export class ClearWorkspaceDialogComponent {
   public readonly workspace = signal<string | undefined>(
     this.workspaces.length ? (this.workspaces.find(option => option.path === this.data.selected) ?? this.workspaces[0]).path : undefined,
   );
-  /** Number of files deleted in the selected workspace. */
   public readonly fileCount = computed(() => {
     const selected = this.workspace();
     return selected ? (this.workspaces.find(option => option.path === selected)?.fileCount ?? 0) : this.data.fileCount;

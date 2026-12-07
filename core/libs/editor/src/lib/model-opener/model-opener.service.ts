@@ -172,10 +172,6 @@ export class ModelOpenerService implements ModelOpenerPort {
     });
   }
 
-  /**
-   * Models of GitHub sources are only shown in the element list of the sidebar; they are never opened in the editor.
-   * Every way to open a model (sidebar, search, referenced elements) goes through this service, so this is the one gate.
-   */
   private rejectReadOnly(options: OpenModelOptions): boolean {
     const file = this.injector.get(WorkspaceNamespacesService, null)?.getFile(options.namespace, options.file);
     if (!file?.source?.readOnly) return false;
