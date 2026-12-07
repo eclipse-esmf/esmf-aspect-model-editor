@@ -38,17 +38,12 @@ import {switchMap} from 'rxjs';
 const DEFAULT_HOST = 'github.com';
 
 export type GithubSourceState = 'notSynced' | 'upToDate' | 'updateAvailable' | 'error' | 'disabled';
-/** The one action offered next to the state; everything else is in the "more" menu. */
 export type GithubPrimaryAction = 'download' | 'update' | 'retry';
 
-/**
- * Read-only GitHub repositories as model sources. A source is downloaded to the local cache when added and only
- * updated when the user synchronizes it.
- */
 @Component({
   selector: 'ame-github-sources-settings',
   templateUrl: './github-sources-settings.component.html',
-  styleUrls: ['../model-sources.scss'],
+  styleUrls: ['./github-sources-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
@@ -92,12 +87,10 @@ export class GithubSourcesSettingsComponent implements OnInit {
 
   readonly sources = computed(() => this.store.config()?.githubSources ?? []);
 
-  /** Hosts a token can be stored for: github.com and the hosts of the configured sources (GitHub Enterprise). */
   readonly tokenHosts = computed(() => [...new Set([DEFAULT_HOST, ...this.sources().map(source => source.host || DEFAULT_HOST)])]);
   readonly tokenStatus = signal<Record<string, GithubTokenStatus | null>>({});
   readonly tokenInput = signal<Record<string, string>>({});
   readonly tokenBusy = signal(false);
-  /** The host whose token input is open; the input is hidden until the user wants to set a token. */
   readonly tokenEditing = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -110,7 +103,6 @@ export class GithubSourcesSettingsComponent implements OnInit {
     });
   }
 
-  /** A URL like `…/tree/main/models` already contains branch and folder; they are taken over into the advanced fields. */
   onUrlInput(value: string): void {
     this.url.set(value);
     const parsed = parseGithubRepositoryUrl(value);
@@ -118,7 +110,6 @@ export class GithubSourcesSettingsComponent implements OnInit {
     if (parsed?.directory) this.directory.set(parsed.directory);
   }
 
-  /** Adds the source and downloads it right away; the user explicitly asked for it. */
   add(): void {
     const parsed = this.parsedUrl();
     if (!parsed || !this.ref().trim()) return;
@@ -206,7 +197,6 @@ export class GithubSourcesSettingsComponent implements OnInit {
     }
   }
 
-  /** Branch or tag, folder and downloaded version in one line, e.g. "Branch main · Folder models · Version 1a2b3c4 from …". */
   details(source: GithubSourceConfig, syncedDate: string | null): string {
     const parts = [
       this.transloco.translate(source.refType === 'tag' ? 'modelSources.github.details.tag' : 'modelSources.github.details.branch', {

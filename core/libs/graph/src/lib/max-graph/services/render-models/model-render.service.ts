@@ -26,6 +26,7 @@ import {AspectRenderService} from './aspect-render.service';
 import {BaseRenderService} from './base-render-service';
 import {EntityRenderService} from './entity-render.service';
 import {EntityValueRenderService} from './entity-value-render.service';
+import {ValueRenderService} from './value-render.service';
 
 @Injectable({providedIn: 'root'})
 export class ModelRenderService {
@@ -39,6 +40,7 @@ export class ModelRenderService {
   private readonly eventRenderService = inject(EventRenderService);
   private readonly unitRenderService = inject(UnitRenderService);
   private readonly constraintRenderService = inject(ConstraintRenderService);
+  private readonly valueRenderService = inject(ValueRenderService);
 
   update(cell: Cell, form?: {[key: string]: any}) {
     this.getElementModelService(cell)?.update({cell, form});
@@ -57,6 +59,7 @@ export class ModelRenderService {
       this.entityRenderService,
       this.eventRenderService,
       this.propertyRenderService,
+      this.valueRenderService,
     ];
 
     // choose the applicable model service

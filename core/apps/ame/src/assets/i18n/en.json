@@ -143,7 +143,7 @@
   "generateDocumentMenu": {
     "generateHtmlDocument": "Generate HTML documentation",
     "generateOpenapiSpecification": "Generate OpenAPI specification",
-    "generateAasxXml": "Generate AASX/XML"
+    "generateAasxXmlJson": "Generate AASX/XML/JSON"
   },
   "downloadJsonMenu": {
     "generateSampleJsonPayload": "Generate sample JSON payload",
@@ -167,7 +167,7 @@
     "cancel": "Cancel"
   },
   "generateAasxDialog": {
-    "title": "Generate AASX",
+    "title": "Generate AAS",
     "outputFileFormat": "Output file format",
     "generating": "Generating...",
     "cancel": "Cancel",
@@ -458,7 +458,8 @@
     "ok": "OK",
     "node": {
       "systemConfiguration": "System Configuration",
-      "modelConfiguration": "Model Configuration"
+      "modelConfiguration": "Model Configuration",
+      "experimental": "Experimental"
     },
     "subNode": {
       "automatedWorkflow": "Automated Workflow",
@@ -547,6 +548,10 @@
       "content": "The settings contain changes that have not been applied yet.",
       "keepEditing": "Keep editing",
       "discard": "Discard"
+    },
+    "experimental": {
+      "hint": "Features in testing, not final yet",
+      "notice": "This feature is experimental and not yet in its final stage. Behavior and plugin format may still change."
     }
   },
   "editorCanvas": {
@@ -942,7 +947,7 @@
       "htmlDocumentation": "HTML Documentation",
       "openApiSpecification": "OpenAPI Specification",
       "asyncApiSpecification": "AsyncAPI Specification",
-      "aasxXml": "AASX / XML",
+      "aasxXmlJson": "AASX / XML / JSON",
       "sampleJsonPayload": "Sample JSON Payload",
       "jsonSchema": "JSON Schema",
       "diagram": "Diagram (SVG / PNG)",

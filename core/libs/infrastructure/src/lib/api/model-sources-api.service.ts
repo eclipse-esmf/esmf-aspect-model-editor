@@ -17,16 +17,9 @@ import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {defer, from, Observable, of, throwError, timeout} from 'rxjs';
 
-/** A synchronization downloads a whole repository archive, so it may take much longer than other requests. */
 const SYNC_TIMEOUT = 10 * 60 * 1000;
 const REQUEST_TIMEOUT = 60000;
 
-/**
- * Backend API for workspaces and GitHub sources.
- *
- * In the desktop app, checks and synchronizations run through the shell, which adds the GitHub token from the
- * OS keychain; the token never reaches the web view. Without the shell the backend uses its GITHUB_TOKEN variable.
- */
 @Injectable({providedIn: 'root'})
 export class ModelSourcesApiService implements ModelSourcesPort {
   private readonly http = inject(HttpClient);

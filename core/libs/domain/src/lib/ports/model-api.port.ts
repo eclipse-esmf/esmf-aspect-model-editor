@@ -62,7 +62,8 @@ export abstract class ModelApiPort {
   abstract generateOpenApiSpec(rdfContent: string, openApi: OpenApi, sourceLocation?: string): Observable<string>;
   abstract generateAsyncApiSpec(rdfContent: string, asyncApi: AsyncApi, sourceLocation?: string): Observable<any>;
   abstract generateAASX(rdfContent: string, sourceLocation?: string): Observable<string>;
-  abstract generatetAASasXML(rdfContent: string, sourceLocation?: string): Observable<string>;
+  abstract generateAASasJSON(rdfContent: string, sourceLocation?: string): Observable<string>;
+  abstract generateAASasXML(rdfContent: string, sourceLocation?: string): Observable<string>;
   abstract generateDiagram(rdfContent: string, language: string, format: DiagramFormat, sourceLocation?: string): Observable<Blob>;
   abstract generateSql(rdfContent: string, language: string, dialect: SqlDialect, sourceLocation?: string): Observable<string>;
   abstract generateJsonLd(rdfContent: string, sourceLocation?: string): Observable<string>;

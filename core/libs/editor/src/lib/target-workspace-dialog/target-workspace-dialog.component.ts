@@ -22,71 +22,14 @@ import {TranslocoDirective} from '@jsverse/transloco';
 
 export interface TargetWorkspaceDialogData {
   workspaces: ModelSource[];
-  /** Preselected workspace path, usually the one chosen last. */
   selected: string | null;
   fileName: string;
 }
 
-/** Asks in which workspace a model that was never saved should be stored. Closes with the workspace path, or nothing if cancelled. */
 @Component({
   selector: 'ame-target-workspace-dialog',
-  template: `
-    <ng-container *transloco="let t">
-      <ame-dialog-close-button />
-      <h2 mat-dialog-title>{{ t('modelSources.targetDialog.title') }}</h2>
-
-      <mat-dialog-content>
-        <p>{{ t('modelSources.targetDialog.content', {file: data.fileName}) }}</p>
-        <mat-radio-group
-          class="workspaces"
-          [value]="selected()"
-          [attr.aria-label]="t('modelSources.targetDialog.title')"
-          (change)="selected.set($event.value)"
-        >
-          @for (workspace of data.workspaces; track workspace.path) {
-            <mat-radio-button [value]="workspace.path" [attr.data-testid]="'target-workspace-' + $index">
-              <span class="name">
-                <mat-icon>{{ workspace.defaultWorkspace ? 'home' : 'folder' }}</mat-icon>
-                {{ workspace.defaultWorkspace ? t('modelSources.workspaces.defaultName', {name: workspace.name}) : workspace.name }}
-              </span>
-              <span class="path">{{ workspace.path }}</span>
-            </mat-radio-button>
-          }
-        </mat-radio-group>
-      </mat-dialog-content>
-
-      <mat-dialog-actions align="end">
-        <button (click)="cancel()" mat-button data-testid="target-workspace-cancel">{{ t('modelSources.targetDialog.cancel') }}</button>
-        <button [disabled]="!selected()" (click)="confirm()" mat-flat-button color="primary" data-testid="target-workspace-ok">
-          {{ t('modelSources.targetDialog.save') }}
-        </button>
-      </mat-dialog-actions>
-    </ng-container>
-  `,
-  styles: `
-    .workspaces {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .name {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 500;
-    }
-    .name mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-    .path {
-      display: block;
-      font-size: 12px;
-      opacity: 0.7;
-      word-break: break-all;
-    }
-  `,
+  templateUrl: './target-workspace-dialog.component.html',
+  styleUrls: ['./target-workspace-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DialogCloseButtonComponent,

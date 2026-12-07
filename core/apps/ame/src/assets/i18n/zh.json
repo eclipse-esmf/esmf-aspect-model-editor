@@ -146,7 +146,7 @@
   "generateDocumentMenu": {
     "generateHtmlDocument": "生成HTML文档",
     "generateOpenapiSpecification": "生成OpenAPI规格",
-    "generateAasxXml": "生成AASX/XML"
+    "generateAasxXmlJson": "生成AASX/XML/JSON"
   },
   "downloadJsonMenu": {
     "generateSampleJsonPayload": "生成JSON payload样例",
@@ -170,7 +170,7 @@
     "cancel": "取消"
   },
   "generateAasxDialog": {
-    "title": "生成AASX",
+    "title": "生成AAS",
     "outputFileFormat": "产出文件格式",
     "generating": "生成中...",
     "cancel": "取消",
@@ -461,7 +461,8 @@
     "ok": "OK",
     "node": {
       "systemConfiguration": "系统配置",
-      "modelConfiguration": "模型配置"
+      "modelConfiguration": "模型配置",
+      "experimental": "实验性"
     },
     "subNode": {
       "automatedWorkflow": "自动化工作流",
@@ -550,6 +551,10 @@
       "content": "设置中包含尚未应用的更改。",
       "keepEditing": "继续编辑",
       "discard": "放弃"
+    },
+    "experimental": {
+      "hint": "测试中的功能，尚未最终确定",
+      "notice": "此功能为实验性功能，尚未达到最终状态。行为和插件格式仍可能发生变化。"
     }
   },
   "editorCanvas": {
@@ -945,7 +950,7 @@
       "htmlDocumentation": "HTML文档",
       "openApiSpecification": "OpenAPI规格",
       "asyncApiSpecification": "",
-      "aasxXml": "AASX / XML",
+      "aasxXmlJson": "AASX / XML / JSON",
       "sampleJsonPayload": "JSON Payload示例",
       "jsonSchema": "JSON格式",
       "diagram": "图表 (SVG / PNG)",
@@ -1031,7 +1036,7 @@
     },
     "github": {
       "title": "GitHub 源",
-      "description": "来自 GitHub 仓库的只读 Aspect Model，例如用于引用公共模型。",
+      "description": "来自 GitHub 仓库的只读 Aspect Model，例如用于引用其他团队发布的模型。",
       "hint": "来自 GitHub 的模型为只读。您可以在侧边栏中查看并引用其元素，但不能打开或修改。只有点击“更新”时才会下载更新。",
       "listTitle": "仓库",
       "empty": "尚未添加仓库。",

@@ -87,7 +87,6 @@ export class WorkspaceDeletionService {
     return Object.keys(namespaces).some(namespaceKey => this.isNamespaceOpen(namespaceKey));
   }
 
-  /** Number of files that can be deleted: files of read-only (GitHub) sources do not count. */
   public workspaceFileCount(workspace?: string): number {
     return Object.values(this.sidebarService.namespacesState.namespaces()).reduce(
       (count, files) => count + files.filter(file => this.isWritable(file) && (!workspace || file.source?.path === workspace)).length,
@@ -95,7 +94,6 @@ export class WorkspaceDeletionService {
     );
   }
 
-  /** Files of GitHub sources can only be viewed. */
   public isReadOnly(file: FileStatus | undefined): boolean {
     return !!file?.source?.readOnly;
   }
@@ -252,16 +250,11 @@ export class WorkspaceDeletionService {
     return !this.isReadOnly(file);
   }
 
-  /**
-   * The workspace containing all given files, sent along so the backend knows which copy is meant if several
-   * workspaces contain the namespace. Undefined if the files are spread over several workspaces or the source is unknown.
-   */
   private workspaceOf(files: FileStatus[]): string | undefined {
     const paths = new Set(files.map(file => (file.source?.type === 'workspace' ? file.source.path : undefined)));
     return paths.size === 1 ? [...paths][0] : undefined;
   }
 
-  /** The writable files that are deleted when the workspace (or all writable workspaces) is cleared. */
   private filesOfWorkspace(workspace?: string): Record<string, FileStatus[]> {
     return Object.fromEntries(
       Object.entries(this.sidebarService.namespacesState.namespaces())

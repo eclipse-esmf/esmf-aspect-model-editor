@@ -148,15 +148,10 @@ export class ModelSaverService implements ModelSaverPort {
     }
   }
 
-  /** Files of GitHub sources are read-only. */
   isCurrentModelReadOnly(): boolean {
     return this.modelSources.isReadOnlyLocation(this.currentFile?.rdfModel?.getSourceLocation());
   }
 
-  /**
-   * Autosave neither touches read-only files nor stores a new model before the user chose its workspace;
-   * the first save of a new model is always explicit.
-   */
   private canAutoSave(): boolean {
     if (this.isCurrentModelReadOnly()) return false;
     return !(this.isNewModel() && this.modelSources.hasMultipleWorkspaces());
@@ -166,10 +161,6 @@ export class ModelSaverService implements ModelSaverPort {
     return !!this.currentFile && !this.currentFile.fromWorkspace;
   }
 
-  /**
-   * The workspace to save the model to. A model that already exists stays in its workspace (also when renamed);
-   * for a new model the user chooses the workspace if there are several. `undefined` lets the backend decide.
-   */
   private resolveTargetWorkspace(currentModel: RdfModel | undefined, isCurrentFile: boolean): Observable<string | undefined> {
     return defer(() => {
       const existing = this.modelSources.findSource(currentModel?.getSourceLocation());

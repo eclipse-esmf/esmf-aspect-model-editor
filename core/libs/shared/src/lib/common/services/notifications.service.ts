@@ -114,7 +114,6 @@ export class NotificationsService {
     }
   }
 
-  /** `onClick` is called once if the user clicks the popup, e.g. to start a suggested action. */
   info({title = '', message = '', link = '', timeout = 2000, hidePopup = false, onClick}: NotificationOptions = {}) {
     timeout = timeout !== null && timeout !== undefined ? timeout : 2000;
     const notification = new NotificationModel(title, message, link, NotificationType.Info);
