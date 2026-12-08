@@ -202,10 +202,10 @@ test.describe('Settings dialog UX', () => {
       await expect(node(page, 'editorConfiguration')).toBeFocused();
 
       await page.keyboard.press('End');
-      await expect(node(page, 'copyrightHeaderConfiguration')).toHaveAttribute('aria-selected', 'true');
+      await expect(node(page, 'plugins')).toHaveAttribute('aria-selected', 'true');
 
       await page.keyboard.press('ArrowUp');
-      await expect(node(page, 'namespaceConfiguration')).toHaveAttribute('aria-selected', 'true');
+      await expect(node(page, 'copyrightHeaderConfiguration')).toHaveAttribute('aria-selected', 'true');
 
       await page.keyboard.press('Home');
       await expect(node(page, 'automatedWorkflow')).toHaveAttribute('aria-selected', 'true');
