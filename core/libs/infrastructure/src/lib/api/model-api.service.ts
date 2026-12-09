@@ -419,17 +419,25 @@ export class ModelApiService implements ModelApiPort {
       .pipe(timeout(this.requestTimeout));
   }
 
-  generateAASX(rdfContent: string, sourceLocation?: string): Observable<string> {
+  generateAASX(rdfContent: string, sourceLocation?: string): Observable<any> {
     const {formData, uri} = this.createAspectModelFormData(rdfContent);
     return this.http.post(`${this.serviceUrl}${this.api.generate}/aasx`, formData, {
+      headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
+      responseType: 'blob',
+    });
+  }
+
+  generateAASasXML(rdfContent: string, sourceLocation?: string): Observable<string> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http.post(`${this.serviceUrl}${this.api.generate}/aas-xml`, formData, {
       headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
       responseType: 'text',
     });
   }
 
-  generatetAASasXML(rdfContent: string, sourceLocation?: string): Observable<string> {
+  generateAASasJSON(rdfContent: string, sourceLocation?: string): Observable<string> {
     const {formData, uri} = this.createAspectModelFormData(rdfContent);
-    return this.http.post(`${this.serviceUrl}${this.api.generate}/aas-xml`, formData, {
+    return this.http.post(`${this.serviceUrl}${this.api.generate}/aas-json`, formData, {
       headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
       responseType: 'text',
     });

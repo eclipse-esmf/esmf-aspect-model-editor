@@ -1,10 +1,10 @@
 [package]
 name = "app"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+description = "Graphical editor for SAMM Aspect Models"
+authors = ["ESMF <esmf-dev@eclipse.org>"]
+license = "MPL-2.0"
+repository = "https://github.com/eclipse-esmf/esmf-aspect-model-editor"
 edition = "2021"
 rust-version = "1.77.2"
 
@@ -32,7 +32,7 @@ tokio = { version = "1", features = ["full"] }
 dirs = "5"
 # Random token that authenticates the UI against the backend sidecar.
 getrandom = "0.3"
-# Stores GitHub access tokens in the credential store of the operating system.
+reqwest = { version = "0.13", default-features = false, features = ["http2"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 # Decodes the file name of files to save, sent URI-encoded in a request header.
 percent-encoding = "2"

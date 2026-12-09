@@ -357,9 +357,10 @@ pub fn reload_backend(app: &AppHandle, state: &BackendState) -> Result<BackendSt
 /// Port `-1` lets the operating system pick a free port, avoiding a race between choosing and binding it.
 /// The backend stops by itself once its stdin is closed ([`clean_up_backend`]) or the process `parent_pid`
 /// has ended, so it does not outlive the app after a crash or a hard kill.
-fn backend_args(parent_pid: u32) -> [String; 3] {
+fn backend_args(parent_pid: u32) -> [String; 4] {
     [
         "-Dmicronaut.server.port=-1".to_string(),
+        "-Dmicronaut.server.http-version=2.0".to_string(),
         format!("-Dame.parent-pid={parent_pid}"),
         "-Dame.exit-on-stdin-eof=true".to_string(),
     ]
@@ -587,6 +588,7 @@ mod tests {
             backend_args(4242),
             [
                 "-Dmicronaut.server.port=-1".to_string(),
+                "-Dmicronaut.server.http-version=2.0".to_string(),
                 "-Dame.parent-pid=4242".to_string(),
                 "-Dame.exit-on-stdin-eof=true".to_string(),
             ]

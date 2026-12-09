@@ -32,7 +32,7 @@ const ERROR_NOTIFICATION_TIMEOUT = 6000;
 @Component({
   selector: 'ame-plugins-settings',
   templateUrl: './plugins-settings.component.html',
-  styleUrls: ['../model-sources.scss'],
+  styleUrls: ['./plugins-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButton, MatIconButton, MatIcon, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, TranslocoDirective],
 })

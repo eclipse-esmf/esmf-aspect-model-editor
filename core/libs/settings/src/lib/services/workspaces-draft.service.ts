@@ -15,10 +15,6 @@ import {ModelSourcesStore} from '@ame/domain';
 import {computed, inject, Injectable, Injector, signal} from '@angular/core';
 import {concat, defer, EMPTY, last, Observable} from 'rxjs';
 
-/**
- * Pending workspace changes of one settings dialog. Nothing reaches the backend until {@link apply} runs (Apply/OK);
- * closing the dialog with Cancel simply drops this instance. Provided by the settings dialog.
- */
 @Injectable()
 export class WorkspacesDraftService {
   private readonly injector = inject(Injector);
@@ -27,7 +23,6 @@ export class WorkspacesDraftService {
   readonly removed = signal<ReadonlySet<string>>(new Set());
   readonly hasChanges = computed(() => this.added().length > 0 || this.removed().size > 0);
 
-  /** Queues a folder; re-adding a workspace marked for removal just keeps it. Returns false for duplicates. */
   add(path: string, existingPaths: readonly string[]): boolean {
     const key = normalize(path);
     const removedMatch = [...this.removed()].find(removed => normalize(removed) === key);
@@ -65,7 +60,6 @@ export class WorkspacesDraftService {
     this.removed.set(new Set());
   }
 
-  /** Runs the queued changes one after another and clears the draft; completes without emitting if nothing changed. */
   apply(): Observable<unknown> {
     if (!this.hasChanges()) return EMPTY;
     const store = this.injector.get(ModelSourcesStore);

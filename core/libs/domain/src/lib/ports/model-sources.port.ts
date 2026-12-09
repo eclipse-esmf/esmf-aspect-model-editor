@@ -14,10 +14,8 @@
 import {Observable} from 'rxjs';
 import {GithubSourceConfig, GithubSourceStatus, GithubTokenStatus, ModelSource, WorkspaceConfig} from '../model-api';
 
-/** Backend API for the local workspaces and the read-only GitHub sources. Implemented by infrastructure. */
 export abstract class ModelSourcesPort {
   abstract getConfig(): Observable<WorkspaceConfig>;
-  /** All sources in resolution order: workspaces first, then the synchronized GitHub sources. */
   abstract getSources(): Observable<ModelSource[]>;
   abstract addWorkspace(path: string): Observable<WorkspaceConfig>;
   abstract removeWorkspace(path: string): Observable<WorkspaceConfig>;
@@ -26,18 +24,14 @@ export abstract class ModelSourcesPort {
   abstract addGithubSource(source: GithubSourceConfig): Observable<GithubSourceStatus>;
   abstract updateGithubSource(id: string, source: GithubSourceConfig): Observable<GithubSourceStatus>;
   abstract removeGithubSource(id: string): Observable<GithubSourceStatus[]>;
-  /** Asks GitHub for the latest commit; never changes the local copy. */
   abstract checkGithubSource(source: GithubSourceConfig): Observable<GithubSourceStatus>;
-  /** Downloads the latest commit and replaces the local copy. */
   abstract syncGithubSource(source: GithubSourceConfig): Observable<GithubSourceStatus>;
 
-  /** Whether tokens can be stored securely (desktop app). The web version uses the backend's GITHUB_TOKEN variable. */
   abstract canStoreTokens(): boolean;
   abstract getTokenStatus(host: string): Observable<GithubTokenStatus | null>;
   abstract setToken(host: string, token: string): Observable<GithubTokenStatus | null>;
   abstract deleteToken(host: string): Observable<void>;
 
-  /** Whether a native folder picker is available (desktop app). */
   abstract canPickDirectory(): boolean;
   abstract pickDirectory(title?: string): Observable<string | null>;
 }

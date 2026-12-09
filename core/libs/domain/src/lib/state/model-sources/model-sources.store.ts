@@ -19,7 +19,6 @@ import {ModelSourcesPort} from '../../ports/model-sources.port';
 import {WorkspaceNamespacesService} from '../workspace/workspace-namespaces.service';
 import {WorkspaceStore} from '../workspace/workspace.store';
 
-/** State of the local workspaces and the read-only GitHub sources. */
 @Injectable({providedIn: 'root'})
 export class ModelSourcesStore {
   private readonly api = inject(ModelSourcesPort, {optional: true});
@@ -31,7 +30,6 @@ export class ModelSourcesStore {
   readonly sources = signal<ModelSource[]>([]);
   readonly githubStatuses = signal<GithubSourceStatus[]>([]);
   readonly loaded = signal(false);
-  /** Ids of the GitHub sources currently checked or synchronized. */
   readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly workspaces = computed(() => this.sources().filter(source => source.type === 'workspace'));
@@ -40,7 +38,6 @@ export class ModelSourcesStore {
     () => this.workspaces().find(workspace => workspace.defaultWorkspace)?.path ?? this.workspaces()[0]?.path ?? null,
   );
   private readonly lastTargetWorkspace = signal<string | null>(readLastTargetWorkspace());
-  /** Preselection for new models: the workspace chosen last if it still exists, otherwise the default workspace. */
   readonly preferredWorkspace = computed(() => {
     const last = this.lastTargetWorkspace();
     return this.workspaces().some(workspace => workspace.path === last) ? last : this.defaultWorkspace();
@@ -49,7 +46,6 @@ export class ModelSourcesStore {
     this.githubStatuses().filter(status => status.source.enabled !== false && status.updateAvailable),
   );
 
-  /** Loads the configuration, the sources and the GitHub statuses. */
   refresh(): Observable<ModelSource[]> {
     if (!this.api) return of([]);
     return forkJoin({
@@ -67,12 +63,10 @@ export class ModelSourcesStore {
     );
   }
 
-  /** The sources, loaded on first use. Fails silently with an empty list, e.g. with an older backend. */
   ensureLoaded(): Observable<ModelSource[]> {
     return this.loaded() ? of(this.sources()) : this.refresh().pipe(catchError(() => of([] as ModelSource[])));
   }
 
-  /** The source containing the file (path or `file:` URI); the most specific one if sources are nested. */
   findSource(pathOrUri: string | null | undefined): ModelSource | undefined {
     if (!pathOrUri) return undefined;
     return this.sources()
@@ -92,7 +86,6 @@ export class ModelSourcesStore {
     return this.busyIds().has(id);
   }
 
-  /** Remembers the workspace chosen for a new model as preselection for the next one. */
   rememberTargetWorkspace(path: string): void {
     this.lastTargetWorkspace.set(path);
     if (typeof localStorage !== 'undefined') localStorage.setItem(LAST_TARGET_WORKSPACE_KEY, path);
@@ -118,12 +111,10 @@ export class ModelSourcesStore {
     return this.changeSources(this.requireApi().removeGithubSource(id));
   }
 
-  /** Checks a GitHub source for a newer commit; errors end up in `lastError` of the status. */
   check(source: GithubSourceConfig): Observable<GithubSourceStatus> {
     return this.runBusy(source, this.requireApi().checkGithubSource(source)).pipe(tap(status => this.upsertStatus(status)));
   }
 
-  /** Checks all enabled GitHub sources. Emits the statuses with an available update. */
   checkAll(): Observable<GithubSourceStatus[]> {
     const sources = (this.config()?.githubSources ?? []).filter(source => source.enabled !== false && source.id);
     if (!sources.length) return of([]);
@@ -132,7 +123,6 @@ export class ModelSourcesStore {
     );
   }
 
-  /** Replaces the local copy with the latest commit and reloads the workspace. */
   sync(source: GithubSourceConfig): Observable<GithubSourceStatus> {
     return this.runBusy(source, this.requireApi().syncGithubSource(source)).pipe(
       tap(status => this.upsertStatus(status)),
@@ -148,7 +138,6 @@ export class ModelSourcesStore {
     );
   }
 
-  /** The model list changes with the sources; files of removed sources must disappear. */
   private reloadWorkspace(): void {
     this.workspaceNamespaces.clear();
     this.workspaceStore.triggerRefresh();

@@ -46,13 +46,6 @@ You can also toggle the theme directly with the sun/moon icon in the left sideba
 
 * *Restore open models on start* (desktop app only): reopens the workspace models of the last session with their window size and position. See xref:getting-started/session-restore.adoc[Restore the last session].
 
-[[plugin-settings]]
-=== Plugins
-
-Install, enable, disable and remove plugins and restart the backend to apply the changes.
-The menu entries of plugins are available in the desktop app.
-See xref:plugins/plugins.adoc[Plugins].
-
 [[model-configuration]]
 == Model Configuration
 
@@ -106,3 +99,16 @@ image::settings-copyright-header.png[Copyright/Header menu in Settings dialog,wi
   .imageblock {flex-direction: row !important;}
 </style>
 ++++
+
+[[experimental]]
+== Experimental
+
+Features in this group are experimental and not yet in their final stage.
+Their behavior may still change in future versions.
+
+[[plugin-settings]]
+=== Plugins
+
+Install, enable, disable and remove plugins and restart the backend to apply the changes.
+The menu entries of plugins are available in the desktop app.
+See xref:plugins/plugins.adoc[Plugins].

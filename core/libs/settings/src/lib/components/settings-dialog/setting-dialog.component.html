@@ -145,6 +145,13 @@
           }
         </header>
 
+        @if (experimentalSections.has(section.id)) {
+          <div class="settings__info settings__info--experimental" role="note" data-testid="settings-experimental-hint">
+            <mat-icon>science</mat-icon>
+            <span>{{ t('settingsDialog.experimental.notice') }}</span>
+          </div>
+        }
+
         @if (section.requiresModel && !hasLoadedModel) {
           <div class="settings__info" role="note" data-testid="settings-requires-model-hint">
             <mat-icon>info</mat-icon>

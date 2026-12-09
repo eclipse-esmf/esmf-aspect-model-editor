@@ -6,13 +6,15 @@
 Plugins extend the Aspect Model Editor without installing a new version, e.g. with an importer for another file format or a generator that exports the open Aspect Model.
 A plugin is a `.zip` archive provided by its developer; it can add backend functionality and a user interface that opens from the menu bar or the toolbar.
 
+NOTE: Plugins are experimental and not yet in their final stage; behavior and the plugin format may still change.
+
 WARNING: Plugins are not sandboxed: they run with the same rights as the editor and can read and change all your files.
 Only install plugins from sources you trust.
 
 [[install-plugin]]
 == Install a plugin
 
-. Open the xref:getting-started/settings.adoc[Settings] and select *System Configuration* > *Plugins*.
+. Open the xref:getting-started/settings.adoc[Settings] and select *Experimental* > *Plugins*.
 . Click *Install plugin…* and select the plugin archive (`.zip`).
 +
 The plugin is listed with the state *Restart required*.

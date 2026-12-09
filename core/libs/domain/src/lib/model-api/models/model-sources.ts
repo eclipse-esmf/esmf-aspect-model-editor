@@ -11,12 +11,9 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-/** A directory models are read from: a local workspace or the local copy of a GitHub source. */
 export interface ModelSource {
   type: 'workspace' | 'github';
-  /** The absolute path for workspaces, the configured id for GitHub sources. */
   id: string;
-  /** Folder name for workspaces, `owner/repo@ref[/dir]` for GitHub sources. */
   name: string;
   path: string;
   readOnly: boolean;
@@ -38,7 +35,6 @@ export interface GithubSourceConfig {
 
 export interface WorkspaceConfig {
   version: number;
-  /** Absolute paths of the writable workspaces, the default workspace first. */
   workspaces: string[];
   githubSources: GithubSourceConfig[];
 }
@@ -60,10 +56,6 @@ export interface GithubTokenStatus {
   persistent: boolean;
 }
 
-/**
- * Parses a GitHub repository URL like `https://github.com/owner/repo`, `.../tree/main/models` or `owner/repo`.
- * Returns null if it is not a repository reference.
- */
 export function parseGithubRepositoryUrl(
   input: string,
 ): {host: string; owner: string; repository: string; ref?: string; directory?: string} | null {
@@ -105,32 +97,31 @@ export function parseGithubRepositoryUrl(
   return result;
 }
 
-/** Converts a `file:` URI (as returned for `sourceLocation`) to a comparable path with forward slashes. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function normalizeSourcePath(pathOrUri: string | null | undefined): string {
   if (!pathOrUri) return '';
   let path = pathOrUri;
   if (/^file:/i.test(path)) {
-    path = path.replace(/^file:(\/\/)?/i, '');
-    try {
-      path = decodeURIComponent(path);
-    } catch {
-      // keep the raw path
-    }
+    path = safeDecode(path.replace(/^file:(\/\/)?/i, ''));
   }
   path = path.replace(/\\/g, '/').replace(/\/+$/, '');
-  // `/C:/models` (from file:///C:/models) -> `C:/models`; Windows paths are compared case-insensitively.
   if (/^\/[a-zA-Z]:\//.test(path)) path = path.substring(1);
   return /^[a-zA-Z]:\//.test(path) ? path.toLowerCase() : path;
 }
 
-/** Whether the file (path or `file:` URI) is inside the source directory. */
 export function isInSource(source: Pick<ModelSource, 'path'>, pathOrUri: string | null | undefined): boolean {
   const file = normalizeSourcePath(pathOrUri);
   const root = normalizeSourcePath(source.path);
   return !!file && !!root && (file === root || file.startsWith(root + '/'));
 }
 
-/** The message of a failed source request: an HTTP error with the backend error body, or the error text of the desktop shell. */
 export function describeSourceError(error: unknown): string {
   if (!error) return '';
   if (typeof error === 'string') return error;
