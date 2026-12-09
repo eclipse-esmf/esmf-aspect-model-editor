@@ -12,19 +12,17 @@
  */
 
 import {LoadedFilesService, ModelApiPort, NamespaceFile, RdfPort} from '@ame/domain';
+import {FileSaverService} from '@ame/shared';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatDialogRef} from '@angular/material/dialog';
 import {BrowserAnimationsModule} from '@angular/platform-browser/animations';
 import {DefaultAspect, ModelElementCache, RdfModel} from '@esmf/aspect-model-loader';
 import {TranslocoTestingModule} from '@jsverse/transloco';
-import {saveAs} from 'file-saver';
 import {Store} from 'n3';
 import {MockProvider} from 'ng-mocks';
 import {of, Subject} from 'rxjs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AASXGenerationModalComponent} from './aasx-generation-modal.component';
-
-vi.mock('file-saver', () => ({saveAs: vi.fn()}));
 
 describe('AASXGenerationModalComponent', () => {
   let component: AASXGenerationModalComponent;
@@ -50,6 +48,7 @@ describe('AASXGenerationModalComponent', () => {
         TranslocoTestingModule.forRoot({langs: {en: {}}, translocoConfig: {availableLangs: ['en'], defaultLang: 'en'}}),
       ],
       providers: [
+        {provide: FileSaverService, useValue: {download: vi.fn()}},
         {provide: MatDialogRef, useValue: dialogRef},
         MockProvider(ModelApiPort, {
           generateAASX: vi.fn(() => of('aasx blob content')),
@@ -112,7 +111,10 @@ describe('AASXGenerationModalComponent', () => {
     component.formatModel.set({format: 'json'});
     component.generate();
     expect(modelApiService.generateAASasJSON).toHaveBeenCalledWith('turtle content', undefined);
-    expect(saveAs).toHaveBeenCalledWith(expect.objectContaining({type: 'application/json'}), expect.stringMatching(/-aas\.json$/));
+    expect(TestBed.inject(FileSaverService).download).toHaveBeenCalledWith(
+      expect.objectContaining({type: 'application/json'}),
+      expect.stringMatching(/-aas\.json$/),
+    );
     expect(dialogRef.close).toHaveBeenCalled();
   });
 });

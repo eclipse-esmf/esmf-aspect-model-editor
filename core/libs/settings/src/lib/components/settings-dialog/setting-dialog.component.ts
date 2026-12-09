@@ -38,6 +38,7 @@ import {AutomatedWorkflowComponent} from '../system-configuration/automated-work
 import {EditorConfigurationComponent} from '../system-configuration/editor-configuration/editor-configuration.component';
 import {GithubSourcesSettingsComponent} from '../system-configuration/github-sources/github-sources-settings.component';
 import {HeaderCopyrightComponent} from '../system-configuration/header-copyright/header-copyright.component';
+import {PluginsSettingsComponent} from '../system-configuration/plugins/plugins-settings.component';
 import {WorkspacesSettingsComponent} from '../system-configuration/workspaces/workspaces-settings.component';
 
 export type SettingsSectionId =
@@ -45,17 +46,20 @@ export type SettingsSectionId =
   | 'editorConfiguration'
   | 'workspaces'
   | 'githubSources'
+  | 'plugins'
   | 'languageConfiguration'
   | 'namespaceConfiguration'
   | 'copyrightHeaderConfiguration';
 
-export const FORMLESS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['workspaces', 'githubSources']);
-export const IMMEDIATE_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['githubSources']);
+type FormlessSectionId = 'workspaces' | 'githubSources' | 'plugins';
+export const FORMLESS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set<FormlessSectionId>(['workspaces', 'githubSources', 'plugins']);
+export const IMMEDIATE_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['githubSources', 'plugins']);
 export const APPLICATION_SECTIONS: ReadonlySet<SettingsSectionId> = new Set([
   'automatedWorkflow',
   'editorConfiguration',
   'workspaces',
   'githubSources',
+  'plugins',
 ]);
 
 export interface SettingsSection {
@@ -73,11 +77,13 @@ export interface SettingsSection {
 }
 
 export interface SettingsGroup {
-  id: 'systemConfiguration' | 'modelConfiguration';
+  id: 'systemConfiguration' | 'modelConfiguration' | 'experimental';
   name: string;
   hint: string;
   icon: string;
   sections: SettingsSection[];
+  /** Marks features that are not final yet; their sections show an experimental notice. */
+  experimental?: boolean;
 }
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
@@ -162,9 +168,32 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
     ],
   },
+  {
+    id: 'experimental',
+    name: 'settingsDialog.node.experimental',
+    hint: 'settingsDialog.experimental.hint',
+    icon: 'science',
+    experimental: true,
+    sections: [
+      {
+        id: 'plugins',
+        name: 'plugins.settings.title',
+        description: 'plugins.settings.description',
+        keywords: [
+          'settingsDialog.node.experimental',
+          'plugins.settings.install',
+          'plugins.settings.listTitle',
+          'plugins.settings.restart',
+        ],
+      },
+    ],
+  },
 ];
 
 const ALL_SECTIONS = SETTINGS_GROUPS.flatMap(group => group.sections);
+const EXPERIMENTAL_SECTIONS = new Set<SettingsSectionId>(
+  SETTINGS_GROUPS.filter(group => group.experimental).flatMap(group => group.sections.map(section => section.id)),
+);
 export const SETTINGS_LAST_SECTION_KEY = 'ame.settings.lastSection';
 
 @Component({
@@ -188,6 +217,7 @@ export const SETTINGS_LAST_SECTION_KEY = 'ame.settings.lastSection';
     HeaderCopyrightComponent,
     WorkspacesSettingsComponent,
     GithubSourcesSettingsComponent,
+    PluginsSettingsComponent,
     MatDialogActions,
     MatButton,
     MatTooltip,
@@ -216,6 +246,7 @@ export class SettingDialogComponent implements DialogCloseRequestHandler {
   readonly searchTerm = signal('');
   readonly applicationSections = APPLICATION_SECTIONS;
   readonly immediateSections = IMMEDIATE_SECTIONS;
+  readonly experimentalSections = EXPERIMENTAL_SECTIONS;
 
   /** Groups and sections matching the search term (title, description or labels inside the section). */
   readonly visibleGroups = computed(() => {
@@ -486,7 +517,7 @@ export class SettingDialogComponent implements DialogCloseRequestHandler {
 
   isSectionInvalid(id: SettingsSectionId): boolean {
     if (FORMLESS_SECTIONS.has(id)) return false;
-    return this.settingsForm[id as Exclude<SettingsSectionId, 'workspaces' | 'githubSources'>]().invalid();
+    return this.settingsForm[id as Exclude<SettingsSectionId, FormlessSectionId>]().invalid();
   }
 
   isGroupInvalid(group: SettingsGroup): boolean {

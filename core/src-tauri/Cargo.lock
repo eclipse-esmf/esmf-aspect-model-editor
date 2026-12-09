@@ -85,6 +85,7 @@ dependencies = [
  "log",
  "muda",
  "open",
+ "percent-encoding",
  "reqwest",
  "serde",
  "serde_json",
