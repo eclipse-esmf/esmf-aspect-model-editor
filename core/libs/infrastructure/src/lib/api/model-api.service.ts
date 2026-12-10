@@ -12,15 +12,22 @@
  */
 
 import {
+  AasImportCandidate,
   AsyncApi,
   ClearWorkspaceResult,
+  DiagramFormat,
+  ElementLocation,
+  ElementUsageReport,
   FileEntry,
   FileInformation,
+  JavaClassesOptions,
   ModelApiPort,
   ModelData,
+  ModelFileLocation,
   OpenApi,
   RdfModelUtil,
   ReferenceReport,
+  SqlDialect,
   StoragePathResponse,
   ViolationError,
   WorkspaceStructure,
@@ -73,6 +80,19 @@ export class ModelApiService implements ModelApiPort {
       );
   }
 
+  /** `fileName` decides if several files of the element's namespace version declare it. */
+  getElementLocation(aspectModelUrn: string, fileName?: string): Observable<ElementLocation> {
+    return this.http
+      .get<ElementLocation>(`${this.serviceUrl}${this.api.models}/location`, {
+        headers: new HttpHeaderBuilder().withAspectModelUrn(aspectModelUrn).build(),
+        params: fileName ? {fileName} : {},
+      })
+      .pipe(
+        timeout(this.requestTimeout),
+        catchError(res => throwError(() => res)),
+      );
+  }
+
   checkElementExists(aspectModelUrn: string, fileName: string): Observable<boolean> {
     return this.http
       .get<boolean>(`${this.serviceUrl}${this.api.models}/check-element`, {
@@ -93,7 +113,8 @@ export class ModelApiService implements ModelApiPort {
     );
   }
 
-  saveAspectModel(rdfContent: string, aspectModelUrn: string, absoluteModelName?: string): Observable<string> {
+  /** `targetWorkspace` is only used for new files; existing files are saved where they are. */
+  saveAspectModel(rdfContent: string, aspectModelUrn: string, absoluteModelName?: string, targetWorkspace?: string): Observable<string> {
     if (absoluteModelName && RdfNamingUtil.splitRdfIntoChunks(absoluteModelName)[2] === 'new-model.ttl') {
       return throwError(() => ({
         error: {
@@ -105,7 +126,9 @@ export class ModelApiService implements ModelApiPort {
     let headers: HttpHeaders;
     if (absoluteModelName) {
       const file = RdfNamingUtil.getFileNameFromRdf(absoluteModelName);
-      headers = new HttpHeaderBuilder().withAspectModelUrn(aspectModelUrn).withFileName(file).build();
+      headers = new HttpHeaderBuilder().withAspectModelUrn(aspectModelUrn).withFileName(file).withTargetWorkspace(targetWorkspace).build();
+    } else if (targetWorkspace) {
+      headers = new HttpHeaderBuilder().withTargetWorkspace(targetWorkspace).build();
     }
 
     return this.http
@@ -163,11 +186,35 @@ export class ModelApiService implements ModelApiPort {
       );
   }
 
-  importPackage(file: File): Observable<any> {
+  importPackage(file: File, workspace?: string): Observable<any> {
     const formData = new FormData();
     formData.append('zipFile', file);
 
-    return this.http.post(`${this.serviceUrl}${this.api.package}/import`, formData);
+    return this.http.post(`${this.serviceUrl}${this.api.package}/import`, formData, {params: workspaceParam(workspace)});
+  }
+
+  previewAasImport(file: File, workspace?: string): Observable<AasImportCandidate[]> {
+    return this.http
+      .post<AasImportCandidate[]>(`${this.serviceUrl}${this.api.package}/import-aas/preview`, createAasFormData(file), {
+        params: workspaceParam(workspace),
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  importAas(file: File, workspace?: string): Observable<WorkspaceStructure> {
+    return this.http
+      .post<WorkspaceStructure>(`${this.serviceUrl}${this.api.package}/import-aas`, createAasFormData(file), {
+        params: workspaceParam(workspace),
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  getElementUsage(aspectModelUrn: string): Observable<ElementUsageReport> {
+    return this.http
+      .get<ElementUsageReport>(`${this.serviceUrl}${this.api.models}/usage`, {
+        headers: new HttpHeaderBuilder().withAspectModelUrn(aspectModelUrn).build(),
+      })
+      .pipe(timeout(this.requestTimeout));
   }
 
   deleteAspectModel(aspectModelUrn: string): Observable<string> {
@@ -183,20 +230,24 @@ export class ModelApiService implements ModelApiPort {
       );
   }
 
-  getReferences(namespace: string, version: string, fileName?: string): Observable<ReferenceReport> {
-    const params: Record<string, string> = fileName ? {namespace, version, fileName} : {namespace, version};
+  getReferences(namespace: string, version: string, fileName?: string, workspace?: string): Observable<ReferenceReport> {
+    const params: Record<string, string> = {namespace, version, ...(fileName ? {fileName} : {}), ...workspaceParam(workspace)};
     return this.http.get<ReferenceReport>(`${this.serviceUrl}${this.api.models}/references`, {params}).pipe(timeout(this.requestTimeout));
   }
 
-  deleteNamespace(namespace: string, version: string): Observable<ReferenceReport> {
+  deleteNamespace(namespace: string, version: string, workspace?: string): Observable<ReferenceReport> {
     return this.http
-      .delete<ReferenceReport>(`${this.serviceUrl}${this.api.models}/namespace`, {params: {namespace, version}})
+      .delete<ReferenceReport>(`${this.serviceUrl}${this.api.models}/namespace`, {
+        params: {namespace, version, ...workspaceParam(workspace)},
+      })
       .pipe(timeout(this.requestTimeout));
   }
 
-  clearWorkspace(backup: boolean): Observable<ClearWorkspaceResult> {
+  clearWorkspace(backup: boolean, workspace?: string): Observable<ClearWorkspaceResult> {
     return this.http
-      .delete<ClearWorkspaceResult>(`${this.serviceUrl}${this.api.models}/workspace`, {params: {backup: String(backup)}})
+      .delete<ClearWorkspaceResult>(`${this.serviceUrl}${this.api.models}/workspace`, {
+        params: {backup: String(backup), ...workspaceParam(workspace)},
+      })
       .pipe(timeout(this.requestTimeout));
   }
 
@@ -208,8 +259,11 @@ export class ModelApiService implements ModelApiPort {
     );
   }
 
-  getStoragePath(): Observable<StoragePathResponse> {
-    return this.http.get<StoragePathResponse>(`${this.serviceUrl}${this.api.models}/storage-path`).pipe(
+  getStoragePath(file?: ModelFileLocation): Observable<StoragePathResponse> {
+    const params: Record<string, string> = file
+      ? {namespace: file.namespace, version: file.version, fileName: file.fileName, ...workspaceParam(file.workspace)}
+      : {};
+    return this.http.get<StoragePathResponse>(`${this.serviceUrl}${this.api.models}/storage-path`, {params}).pipe(
       timeout(this.requestTimeout),
       catchError(res => throwError(() => res)),
     );
@@ -365,20 +419,81 @@ export class ModelApiService implements ModelApiPort {
       .pipe(timeout(this.requestTimeout));
   }
 
-  generateAASX(rdfContent: string, sourceLocation?: string): Observable<string> {
+  generateAASX(rdfContent: string, sourceLocation?: string): Observable<any> {
     const {formData, uri} = this.createAspectModelFormData(rdfContent);
     return this.http.post(`${this.serviceUrl}${this.api.generate}/aasx`, formData, {
       headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
-      responseType: 'text',
+      responseType: 'blob',
     });
   }
 
-  generatetAASasXML(rdfContent: string, sourceLocation?: string): Observable<string> {
+  generateAASasXML(rdfContent: string, sourceLocation?: string): Observable<string> {
     const {formData, uri} = this.createAspectModelFormData(rdfContent);
     return this.http.post(`${this.serviceUrl}${this.api.generate}/aas-xml`, formData, {
       headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
       responseType: 'text',
     });
+  }
+
+  generateAASasJSON(rdfContent: string, sourceLocation?: string): Observable<string> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http.post(`${this.serviceUrl}${this.api.generate}/aas-json`, formData, {
+      headers: new HttpHeaderBuilder().withFileUri(sourceLocation ? sourceLocation : uri.toString()).build(),
+      responseType: 'text',
+    });
+  }
+
+  generateDiagram(rdfContent: string, language: string, format: DiagramFormat, sourceLocation?: string): Observable<Blob> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http
+      .post(`${this.serviceUrl}${this.api.generate}/diagram`, formData, {
+        headers: new HttpHeaderBuilder().withFileUri(sourceLocation || uri).build(),
+        params: {language, format},
+        responseType: 'blob',
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  generateSql(rdfContent: string, language: string, dialect: SqlDialect, sourceLocation?: string): Observable<string> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http
+      .post(`${this.serviceUrl}${this.api.generate}/sql`, formData, {
+        headers: new HttpHeaderBuilder().withFileUri(sourceLocation || uri).build(),
+        params: {language, dialect},
+        responseType: 'text',
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  generateJsonLd(rdfContent: string, sourceLocation?: string): Observable<string> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http
+      .post(`${this.serviceUrl}${this.api.generate}/json-ld`, formData, {
+        headers: new HttpHeaderBuilder().withFileUri(sourceLocation || uri).build(),
+        responseType: 'text',
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  generateJavaClasses(rdfContent: string, options: JavaClassesOptions, sourceLocation?: string): Observable<Blob> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http
+      .post(`${this.serviceUrl}${this.api.generate}/java`, formData, {
+        headers: new HttpHeaderBuilder().withFileUri(sourceLocation || uri).build(),
+        params: {...options},
+        responseType: 'blob',
+      })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  generateParquetPayload(rdfContent: string, sourceLocation?: string): Observable<Blob> {
+    const {formData, uri} = this.createAspectModelFormData(rdfContent);
+    return this.http
+      .post(`${this.serviceUrl}${this.api.generate}/parquet-payload`, formData, {
+        headers: new HttpHeaderBuilder().withFileUri(sourceLocation || uri).build(),
+        responseType: 'blob',
+      })
+      .pipe(timeout(this.requestTimeout));
   }
 
   private createAspectModelFormData(rdfContent: string): {formData: FormData; uri: string} {
@@ -388,4 +503,15 @@ export class ModelApiService implements ModelApiPort {
     formData.append('aspectModel', aspectModel);
     return {formData, uri};
   }
+}
+
+function createAasFormData(file: File): FormData {
+  const formData = new FormData();
+  formData.append('aasFile', file);
+  return formData;
+}
+
+/** The `workspace` query parameter selecting the workspace of workspace-wide operations; omitted for the default. */
+function workspaceParam(workspace?: string): Record<string, string> {
+  return workspace ? {workspace} : {};
 }

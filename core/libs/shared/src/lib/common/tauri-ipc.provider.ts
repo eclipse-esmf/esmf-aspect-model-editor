@@ -14,7 +14,14 @@
 import {InjectionToken} from '@angular/core';
 import {TAURI_EVENTS} from './enums';
 import {OpenModelsSnapshot, OpenWindowModels} from './model/startup-options';
-import {BackendStatus, TauriApi, TauriContextMenuPayload} from './model/tauri-api.model';
+import {
+  BackendStatus,
+  ExternalEditorRequest,
+  GithubTokenInfo,
+  PluginMenuPayload,
+  TauriApi,
+  TauriContextMenuPayload,
+} from './model/tauri-api.model';
 
 declare global {
   interface Window {
@@ -197,9 +204,9 @@ function createTauriBridge(): TauriApi {
       await invoke('open_external_link', {link});
     },
 
-    async openInVsCodeOrDefault(vscodeUrl: string, filePath: string): Promise<void> {
+    async openInExternalEditor({url, path, line, column, cli}: ExternalEditorRequest): Promise<void> {
       const {invoke} = await import('@tauri-apps/api/core');
-      await invoke('open_in_vscode_or_default', {vscodeUrl, filePath});
+      await invoke('open_in_external_editor', {url, path, line: line ?? null, column: column ?? null, cli: cli ?? null});
     },
 
     async getOpenModels(): Promise<OpenModelsSnapshot> {
@@ -209,6 +216,49 @@ function createTauriBridge(): TauriApi {
       ]);
       const windows = await invoke<OpenWindowModels[]>('get_open_models');
       return {windowLabel: getCurrentWebviewWindow().label, windows};
+    },
+
+    async pickDirectory(title?: string): Promise<string | null> {
+      const {open} = await import('@tauri-apps/plugin-dialog');
+      const selected = await open({directory: true, multiple: false, title});
+      return typeof selected === 'string' ? selected : null;
+    },
+
+    async githubTokenSet(host: string, token: string): Promise<GithubTokenInfo> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      return await invoke<GithubTokenInfo>('github_token_set', {host, token});
+    },
+
+    async githubTokenDelete(host: string): Promise<void> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      await invoke('github_token_delete', {host});
+    },
+
+    async githubTokenInfo(host: string): Promise<GithubTokenInfo> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      return await invoke<GithubTokenInfo>('github_token_info', {host});
+    },
+
+    async githubSourceAction<T = unknown>(id: string, host: string, action: 'check' | 'sync'): Promise<T> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      return await invoke<T>('github_source_action', {id, host, action});
+    },
+
+    async saveFile(fileName: string, content: Blob): Promise<string | null> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      // Raw bytes avoid serializing large files as JSON; the name travels in a header.
+      const bytes = new Uint8Array(await content.arrayBuffer());
+      return await invoke<string | null>('save_file', bytes, {headers: {'X-File-Name': encodeURIComponent(fileName)}});
+    },
+
+    async reloadBackend(): Promise<BackendStatus> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      return await invoke<BackendStatus>('reload_backend');
+    },
+
+    async setPluginMenu(menu: PluginMenuPayload): Promise<void> {
+      const {invoke} = await import('@tauri-apps/api/core');
+      await invoke('set_plugin_menu', {menu});
     },
 
     showContextMenu(payload: TauriContextMenuPayload): void {

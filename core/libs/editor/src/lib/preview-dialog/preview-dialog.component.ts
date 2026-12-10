@@ -10,7 +10,13 @@
  *
  * SPDX-License-Identifier: MPL-2.0
  */
-import {ClipboardService, DialogCloseButtonComponent, LanguageTranslationService, NotificationsService} from '@ame/shared';
+import {
+  ClipboardService,
+  DialogCloseButtonComponent,
+  FileSaverService,
+  LanguageTranslationService,
+  NotificationsService,
+} from '@ame/shared';
 import {Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
@@ -20,7 +26,6 @@ import {MatInputModule} from '@angular/material/input';
 import {MatProgressBarModule} from '@angular/material/progress-bar';
 import {MatSelectModule} from '@angular/material/select';
 import {TranslocoDirective} from '@jsverse/transloco';
-import {saveAs} from 'file-saver';
 import * as locale from 'locale-codes';
 import {Observable} from 'rxjs';
 import {finalize, first} from 'rxjs/operators';
@@ -35,7 +40,13 @@ export interface PreviewDialogOptions {
   language?: string;
   /** Generates the content again in another language. */
   regenerate?: (language: string) => Observable<string>;
+  /** Explains what the language switch changes; defaults to the JSON Schema descriptions. */
+  languageHint?: string;
+  /** Media type of the downloaded file; defaults to JSON. */
+  mimeType?: string;
 }
+
+const DEFAULT_MIME_TYPE = 'application/json;charset=utf-8';
 
 @Component({
   selector: 'ame-preview-dialog',
@@ -55,6 +66,7 @@ export interface PreviewDialogOptions {
 export class PreviewDialogComponent {
   private data = inject<PreviewDialogOptions>(MAT_DIALOG_DATA);
   private dialogRef = inject(MatDialogRef<PreviewDialogComponent>);
+  private fileSaver = inject(FileSaverService);
   private destroyRef = inject(DestroyRef);
   private clipboard = inject(ClipboardService);
   private notificationsService = inject(NotificationsService);
@@ -68,6 +80,7 @@ export class PreviewDialogComponent {
   public language = signal('');
   public regenerating = signal(false);
   public readonly languages: {tag: string; name: string}[];
+  public readonly languageHint: string | undefined;
 
   constructor() {
     this.title.set(this.data.title);
@@ -76,6 +89,7 @@ export class PreviewDialogComponent {
 
     this.initialContent = this.data.content;
     this.fileName = this.data.fileName;
+    this.languageHint = this.data.languageHint;
     this.languages = this.data.regenerate ? (this.data.languages ?? []).map(tag => ({tag, name: locale.getByTag(tag)?.name ?? tag})) : [];
   }
 
@@ -106,9 +120,9 @@ export class PreviewDialogComponent {
   }
 
   onDownload() {
-    saveAs(
+    this.fileSaver.download(
       new Blob([this.content()], {
-        type: 'application/json;charset=utf-8',
+        type: this.data.mimeType ?? DEFAULT_MIME_TYPE,
       }),
       this.fileName,
     );

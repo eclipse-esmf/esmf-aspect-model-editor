@@ -11,7 +11,12 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+export * from './backend-auth.interceptor';
 export * from './migrator-api.service';
 export * from './model-api.service';
+export * from './model-sources-api.service';
 export * from './model-validator.service';
+export * from './plugins-api.service';
+export * from './refactoring-api.service';
 export * from './workspace-api.facade';
+export * from './workspace-events-api.service';

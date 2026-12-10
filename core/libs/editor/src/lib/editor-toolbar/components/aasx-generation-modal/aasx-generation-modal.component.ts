@@ -12,7 +12,7 @@
  */
 
 import {LoadedFilesService, ModelApiPort, RdfPort} from '@ame/domain';
-import {DialogCloseButtonComponent} from '@ame/shared';
+import {DialogCloseButtonComponent, FileSaverService} from '@ame/shared';
 import {Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {form, FormField} from '@angular/forms/signals';
@@ -23,7 +23,6 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {MatSelectModule} from '@angular/material/select';
 import {TranslocoDirective} from '@jsverse/transloco';
-import {saveAs} from 'file-saver';
 import {finalize, first, tap} from 'rxjs';
 
 @Component({
@@ -43,12 +42,13 @@ import {finalize, first, tap} from 'rxjs';
 })
 export class AASXGenerationModalComponent {
   private destroyRef = inject(DestroyRef);
+  private fileSaver = inject(FileSaverService);
   private modelApiService = inject(ModelApiPort);
   private rdfService = inject(RdfPort);
   private dialogRef = inject(MatDialogRef<AASXGenerationModalComponent>);
   private loadedFilesService = inject(LoadedFilesService);
 
-  formatModel = signal<{format: string}>({format: 'aasx'});
+  formatModel = signal<{format: 'aasx' | 'xml' | 'json'}>({format: 'aasx'});
   formatForm = form(this.formatModel);
   isGenerating = signal(false);
 
@@ -63,21 +63,24 @@ export class AASXGenerationModalComponent {
     const rdfModel = this.rdfService.serializeModel(currentFile.rdfModel);
     const sourceLocation = currentFile.rdfModel.getSourceLocation();
     const selectedFormat = this.formatModel().format;
-    const assx =
+    const output =
       selectedFormat === 'aasx'
         ? this.modelApiService.generateAASX(rdfModel, sourceLocation)
-        : this.modelApiService.generatetAASasXML(rdfModel, sourceLocation);
+        : selectedFormat === 'xml'
+          ? this.modelApiService.generateAASasXML(rdfModel, sourceLocation)
+          : this.modelApiService.generateAASasJSON(rdfModel, sourceLocation);
 
-    assx
+    output
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         first(),
         tap(content => {
-          const file = new Blob([content], {type: selectedFormat === 'aasx' ? 'text/aasx' : 'text/xml'});
+          const contentTypes = {aasx: 'application/aas+zip', xml: 'text/xml', json: 'application/json'};
+          const file = new Blob([content], {type: contentTypes[selectedFormat]});
 
           const aspectName = currentFile.name.endsWith('.ttl') ? currentFile.name.slice(0, -4) : currentFile.name;
-          const fileName = `${aspectName}${selectedFormat === 'aasx' ? '.aasx' : '-aas.xml'}`;
-          saveAs(file, fileName);
+          const fileName = `${aspectName}${selectedFormat === 'aasx' ? '.aasx' : `-aas.${selectedFormat}`}`;
+          this.fileSaver.download(file, fileName);
         }),
         finalize(() => {
           this.isGenerating.set(false);

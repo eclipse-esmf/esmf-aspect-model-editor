@@ -18,9 +18,23 @@ export interface MigrationStatus {
   errors: string[];
 }
 
+export interface ModelFileLocation {
+  namespace: string;
+  version: string;
+  fileName: string;
+  workspace?: string;
+}
+
 export interface StoragePathResponse {
   path: string;
   storagePath: string;
+}
+
+/** Where an element is declared: the absolute path of its workspace file and the 1-based position of its declaration. */
+export interface ElementLocation {
+  path: string;
+  line: number;
+  column: number;
 }
 
 /** A workspace file that uses elements of a namespace or file that is about to be deleted. */
@@ -59,14 +73,19 @@ export interface ClearWorkspaceResult {
  * Implemented by the infrastructure layer (backend API) and bound in provideAmeInfrastructure().
  */
 export abstract class WorkspaceFacade {
-  abstract getStoragePath(): Observable<StoragePathResponse>;
+  abstract getStoragePath(file?: ModelFileLocation): Observable<StoragePathResponse>;
+  /**
+   * Fails with HTTP 404 if no workspace file declares the element.
+   * `fileName` names the file of the element's namespace version to look in first, if several files declare it.
+   */
+  abstract getElementLocation(aspectModelUrn: string, fileName?: string): Observable<ElementLocation>;
   abstract fetchAspectMetaModel(aspectModelUrn: string): Observable<{content: string; sourceLocation: string | null}>;
   abstract deleteAspectModel(aspectModelUrn: string): Observable<string>;
   /** Checks a namespace version, or a single file of it if `fileName` is given. */
-  abstract getReferences(namespace: string, version: string, fileName?: string): Observable<ReferenceReport>;
+  abstract getReferences(namespace: string, version: string, fileName?: string, workspace?: string): Observable<ReferenceReport>;
   /** Fails with HTTP 409 and the ReferenceReport as body if the namespace is still used. */
-  abstract deleteNamespace(namespace: string, version: string): Observable<ReferenceReport>;
-  abstract clearWorkspace(backup: boolean): Observable<ClearWorkspaceResult>;
+  abstract deleteNamespace(namespace: string, version: string, workspace?: string): Observable<ReferenceReport>;
+  abstract clearWorkspace(backup: boolean, workspace?: string): Observable<ClearWorkspaceResult>;
   abstract hasFilesToMigrate(): Observable<boolean>;
   abstract createBackup(): Observable<string>;
   abstract migrateWorkspace(setNewVersion: boolean): Observable<MigrationStatus>;

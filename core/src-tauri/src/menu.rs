@@ -25,7 +25,7 @@ use tauri_plugin_dialog::DialogExt;
 /// Every actionable menu item has one. `CmdOrCtrl` resolves to Cmd on macOS and Ctrl on Windows/Linux.
 /// Keep this the single source of truth so conflicts can be checked in one place (see tests).
 ///
-/// Scheme: letters follow the action (N = new, O = open, E = export, ...), `Shift` marks the
+/// Scheme: letters follow the action (N = new, O = open, E = export, G = go to the external editor, ...), `Shift` marks the
 /// "bigger" variant of an action, digits are used for examples (1-2), generators (3-8) and zoom (9-0).
 ///
 /// Not used on purpose:
@@ -44,10 +44,13 @@ pub(crate) const MENU_SHORTCUTS: &[(&str, &str)] = &[
     ("NEW_WINDOW", "CmdOrCtrl+Shift+N"),
     ("IMPORT_MODEL", "CmdOrCtrl+Shift+O"),
     ("IMPORT_PACKAGE", "CmdOrCtrl+Shift+P"),
+    ("IMPORT_AAS", "CmdOrCtrl+Shift+U"),
     ("COPY_TO_CLIPBOARD", "CmdOrCtrl+Shift+C"),
     ("SAVE_TO_WORKSPACE", "CmdOrCtrl+S"),
     ("EXPORT_MODEL", "CmdOrCtrl+Shift+E"),
     ("EXPORT_PACKAGE", "CmdOrCtrl+Shift+X"),
+    ("OPEN_IN_EXTERNAL_EDITOR", "CmdOrCtrl+G"),
+    ("OPEN_WORKSPACE_IN_EXTERNAL_EDITOR", "CmdOrCtrl+Shift+G"),
     ("OPEN_SETTINGS", "CmdOrCtrl+,"),
     // View
     ("SHOW_HIDE_TOOLBAR", "CmdOrCtrl+Shift+B"),
@@ -73,9 +76,14 @@ pub(crate) const MENU_SHORTCUTS: &[(&str, &str)] = &[
     ("GENERATE_HTML_DOCUMENTATION", "CmdOrCtrl+3"),
     ("GENERATE_OPEN_API_SPECIFICATION", "CmdOrCtrl+4"),
     ("GENERATE_ASYNC_API_SPECIFICATION", "CmdOrCtrl+5"),
-    ("GENERATE_AASX_XML", "CmdOrCtrl+6"),
+    ("GENERATE_AAS", "CmdOrCtrl+6"),
     ("GENERATE_JSON_PAYLOAD", "CmdOrCtrl+7"),
     ("GENERATE_JSON_SCHEMA", "CmdOrCtrl+8"),
+    ("GENERATE_DIAGRAM", "CmdOrCtrl+Shift+6"),
+    ("GENERATE_SQL", "CmdOrCtrl+Shift+7"),
+    ("GENERATE_JSON_LD", "CmdOrCtrl+Shift+8"),
+    ("GENERATE_PARQUET_PAYLOAD", "CmdOrCtrl+Shift+9"),
+    ("GENERATE_JAVA_CLASSES", "CmdOrCtrl+Shift+J"),
     // Search
     ("SEARCH_ELEMENTS", "CmdOrCtrl+F"),
     ("SEARCH_FILES", "CmdOrCtrl+Shift+F"),
@@ -129,11 +137,20 @@ fn build_file_submenu<R: Runtime>(app: &AppHandle<R>) -> Result<Submenu<R>, taur
     let new_window = item(app, "NEW_WINDOW", "New Window", true)?;
     let import_model = item(app, "IMPORT_MODEL", "Import Model", true)?;
     let import_package = item(app, "IMPORT_PACKAGE", "Import Package", true)?;
+    let import_aas = item(app, "IMPORT_AAS", "Import Asset Administration Shell", true)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let copy_clipboard = item(app, "COPY_TO_CLIPBOARD", "Copy to Clipboard", false)?;
     let save_workspace = item(app, "SAVE_TO_WORKSPACE", "Save to Workspace", false)?;
     let export_model = item(app, "EXPORT_MODEL", "Export Model", false)?;
     let export_package = item(app, "EXPORT_PACKAGE", "Export Package", true)?;
+    let editor_sep = PredefinedMenuItem::separator(app)?;
+    let open_in_editor = item(app, "OPEN_IN_EXTERNAL_EDITOR", "Open in VS Code", false)?;
+    let open_workspace_in_editor = item(
+        app,
+        "OPEN_WORKSPACE_IN_EXTERNAL_EDITOR",
+        "Open Workspace in VS Code",
+        true,
+    )?;
 
     // On macOS "Settings..." lives in the application menu (see build_macos_app_submenu).
     #[cfg(not(target_os = "macos"))]
@@ -150,11 +167,15 @@ fn build_file_submenu<R: Runtime>(app: &AppHandle<R>) -> Result<Submenu<R>, taur
                 &new_window,
                 &import_model,
                 &import_package,
+                &import_aas,
                 &sep,
                 &copy_clipboard,
                 &save_workspace,
                 &export_model,
                 &export_package,
+                &editor_sep,
+                &open_in_editor,
+                &open_workspace_in_editor,
                 &settings_sep,
                 &settings,
             ],
@@ -173,11 +194,15 @@ fn build_file_submenu<R: Runtime>(app: &AppHandle<R>) -> Result<Submenu<R>, taur
                 &new_window,
                 &import_model,
                 &import_package,
+                &import_aas,
                 &sep,
                 &copy_clipboard,
                 &save_workspace,
                 &export_model,
                 &export_package,
+                &editor_sep,
+                &open_in_editor,
+                &open_workspace_in_editor,
             ],
         )
     }
@@ -292,10 +317,20 @@ fn build_generate_submenu<R: Runtime>(app: &AppHandle<R>) -> Result<Submenu<R>, 
         "AsyncAPI Specification",
         false,
     )?;
-    let gen_aasx = item(app, "GENERATE_AASX_XML", "AASX / XML", false)?;
+    let gen_aasx = item(app, "GENERATE_AAS", "AASX / XML / JSON", false)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let gen_json_sample = item(app, "GENERATE_JSON_PAYLOAD", "Sample JSON Payload", false)?;
     let gen_json_schema = item(app, "GENERATE_JSON_SCHEMA", "JSON Schema", false)?;
+    let gen_json_ld = item(app, "GENERATE_JSON_LD", "JSON-LD", false)?;
+    let gen_sql = item(app, "GENERATE_SQL", "SQL Table Definition", false)?;
+    let gen_diagram = item(app, "GENERATE_DIAGRAM", "Diagram (SVG / PNG)", false)?;
+    let gen_parquet = item(
+        app,
+        "GENERATE_PARQUET_PAYLOAD",
+        "Sample Parquet Payload",
+        false,
+    )?;
+    let gen_java = item(app, "GENERATE_JAVA_CLASSES", "Java Classes", false)?;
 
     Submenu::with_id_and_items(
         app,
@@ -307,9 +342,14 @@ fn build_generate_submenu<R: Runtime>(app: &AppHandle<R>) -> Result<Submenu<R>, 
             &gen_openapi,
             &gen_asyncapi,
             &gen_aasx,
+            &gen_diagram,
             &sep,
             &gen_json_sample,
             &gen_json_schema,
+            &gen_json_ld,
+            &gen_sql,
+            &gen_parquet,
+            &gen_java,
         ],
     )
 }
@@ -411,6 +451,14 @@ pub fn handle_menu_click<R: Runtime>(app: &AppHandle<R>, menu_id: &str) {
         "IMPORT_PACKAGE" => {
             open_file_dialog_and_emit(app, "ZIP Files", &["zip"], "IMPORT_NAMESPACES");
         }
+        "IMPORT_AAS" => {
+            open_file_dialog_and_emit(
+                app,
+                "Asset Administration Shell",
+                &["aasx", "xml", "json"],
+                "IMPORT_AAS",
+            );
+        }
         "LOAD_DEFAULT_EXAMPLE" => {
             load_example_and_emit(app, "SimpleAspect.ttl");
         }
@@ -445,6 +493,10 @@ pub fn handle_menu_click<R: Runtime>(app: &AppHandle<R>, menu_id: &str) {
             }
         }
         other_id => {
+            if let Some(action) = crate::plugin_menu::parse_menu_item_id(other_id) {
+                emit_to_focused_or_app(app, crate::plugin_menu::PLUGIN_MENU_ACTION_EVENT, action);
+                return;
+            }
             emit_to_focused_or_app(app, other_id, serde_json::Value::Null);
         }
     }
@@ -626,6 +678,7 @@ pub fn translate_menu<R: Runtime>(app: &AppHandle<R>, translation: &serde_json::
             "IMPORT_PACKAGE",
             file.get("importPackage").and_then(|v| v.as_str()),
         ));
+        mappings.push(("IMPORT_AAS", file.get("importAas").and_then(|v| v.as_str())));
         mappings.push((
             "COPY_TO_CLIPBOARD",
             file.get("copyToClipboard").and_then(|v| v.as_str()),
@@ -641,6 +694,15 @@ pub fn translate_menu<R: Runtime>(app: &AppHandle<R>, translation: &serde_json::
         mappings.push((
             "EXPORT_PACKAGE",
             file.get("exportPackage").and_then(|v| v.as_str()),
+        ));
+        mappings.push((
+            "OPEN_IN_EXTERNAL_EDITOR",
+            file.get("openInExternalEditor").and_then(|v| v.as_str()),
+        ));
+        mappings.push((
+            "OPEN_WORKSPACE_IN_EXTERNAL_EDITOR",
+            file.get("openWorkspaceInExternalEditor")
+                .and_then(|v| v.as_str()),
         ));
         mappings.push((
             "OPEN_SETTINGS",
@@ -740,8 +802,8 @@ pub fn translate_menu<R: Runtime>(app: &AppHandle<R>, translation: &serde_json::
             gen.get("asyncApiSpecification").and_then(|v| v.as_str()),
         ));
         mappings.push((
-            "GENERATE_AASX_XML",
-            gen.get("aasxXml").and_then(|v| v.as_str()),
+            "GENERATE_AAS",
+            gen.get("aasxXmlJson").and_then(|v| v.as_str()),
         ));
         mappings.push((
             "GENERATE_JSON_PAYLOAD",
@@ -750,6 +812,23 @@ pub fn translate_menu<R: Runtime>(app: &AppHandle<R>, translation: &serde_json::
         mappings.push((
             "GENERATE_JSON_SCHEMA",
             gen.get("jsonSchema").and_then(|v| v.as_str()),
+        ));
+        mappings.push((
+            "GENERATE_DIAGRAM",
+            gen.get("diagram").and_then(|v| v.as_str()),
+        ));
+        mappings.push(("GENERATE_SQL", gen.get("sql").and_then(|v| v.as_str())));
+        mappings.push((
+            "GENERATE_JSON_LD",
+            gen.get("jsonLd").and_then(|v| v.as_str()),
+        ));
+        mappings.push((
+            "GENERATE_PARQUET_PAYLOAD",
+            gen.get("sampleParquetPayload").and_then(|v| v.as_str()),
+        ));
+        mappings.push((
+            "GENERATE_JAVA_CLASSES",
+            gen.get("javaClasses").and_then(|v| v.as_str()),
         ));
     }
 
@@ -934,6 +1013,8 @@ mod tests {
             ("VALIDATE_MODEL", "CmdOrCtrl+Shift+V"),
             ("SEARCH_ELEMENTS", "CmdOrCtrl+F"),
             ("SEARCH_FILES", "CmdOrCtrl+Shift+F"),
+            ("OPEN_IN_EXTERNAL_EDITOR", "CmdOrCtrl+G"),
+            ("OPEN_WORKSPACE_IN_EXTERNAL_EDITOR", "CmdOrCtrl+Shift+G"),
         ];
         for (id, accelerator) in expected {
             assert_eq!(shortcut_for(id), Some(accelerator), "{id}");
@@ -951,10 +1032,13 @@ mod tests {
             "NEW_WINDOW",
             "IMPORT_MODEL",
             "IMPORT_PACKAGE",
+            "IMPORT_AAS",
             "COPY_TO_CLIPBOARD",
             "SAVE_TO_WORKSPACE",
             "EXPORT_MODEL",
             "EXPORT_PACKAGE",
+            "OPEN_IN_EXTERNAL_EDITOR",
+            "OPEN_WORKSPACE_IN_EXTERNAL_EDITOR",
             "OPEN_SETTINGS",
             "SHOW_HIDE_TOOLBAR",
             "SHOW_HIDE_MINIMAP",
@@ -973,9 +1057,14 @@ mod tests {
             "GENERATE_HTML_DOCUMENTATION",
             "GENERATE_OPEN_API_SPECIFICATION",
             "GENERATE_ASYNC_API_SPECIFICATION",
-            "GENERATE_AASX_XML",
+            "GENERATE_AAS",
             "GENERATE_JSON_PAYLOAD",
             "GENERATE_JSON_SCHEMA",
+            "GENERATE_DIAGRAM",
+            "GENERATE_SQL",
+            "GENERATE_JSON_LD",
+            "GENERATE_PARQUET_PAYLOAD",
+            "GENERATE_JAVA_CLASSES",
             "SEARCH_ELEMENTS",
             "SEARCH_FILES",
         ];

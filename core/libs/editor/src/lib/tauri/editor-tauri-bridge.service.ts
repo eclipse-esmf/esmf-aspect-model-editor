@@ -11,14 +11,22 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import {FiltersService, LoadedFilesService, NamespacesTransferPort} from '@ame/domain';
+import {ExternalEditorService, FiltersService, LoadedFilesService, NamespacesTransferPort} from '@ame/domain';
 import {MaxGraphService, ShapeConnectorService} from '@ame/graph';
-import {IPC_RENDERER, ITauriIpcBridge, LanguageTranslationService, ModelFilter, TAURI_EVENTS} from '@ame/shared';
+import {
+  IPC_RENDERER,
+  ITauriIpcBridge,
+  LanguageTranslationService,
+  ModelFilter,
+  TAURI_EVENTS,
+  withExternalEditorMenuLabels,
+} from '@ame/shared';
 import {DOCUMENT, DestroyRef, Injectable, inject} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatDialog} from '@angular/material/dialog';
 import {NamedElement} from '@esmf/aspect-model-loader';
 import {Observable, distinctUntilChanged, filter, map, of, switchMap, take, tap} from 'rxjs';
+import {AasImportService} from '../aas-import/aas-import.service';
 import {ShapeSettingsService} from '../editor-dialog/services/shape-settings.service';
 import {TextModelLoaderModalComponent} from '../editor-toolbar/components/text-model-loader-modal/text-model-loader-modal.component';
 import {FileHandlingService, FileInfo} from '../editor-toolbar/services/file-handling.service';
@@ -39,13 +47,19 @@ const HAS_CELLS_MENU_IDS = [
   'COPY_TO_CLIPBOARD',
   'SAVE_TO_WORKSPACE',
   'EXPORT_MODEL',
+  'OPEN_IN_EXTERNAL_EDITOR',
   'VALIDATE_MODEL',
   'GENERATE_HTML_DOCUMENTATION',
   'GENERATE_OPEN_API_SPECIFICATION',
   'GENERATE_ASYNC_API_SPECIFICATION',
-  'GENERATE_AASX_XML',
+  'GENERATE_AAS',
   'GENERATE_JSON_PAYLOAD',
   'GENERATE_JSON_SCHEMA',
+  'GENERATE_DIAGRAM',
+  'GENERATE_SQL',
+  'GENERATE_JSON_LD',
+  'GENERATE_PARQUET_PAYLOAD',
+  'GENERATE_JAVA_CLASSES',
   'SEARCH_ELEMENTS',
 ];
 
@@ -63,6 +77,7 @@ export class EditorTauriBridge implements ITauriIpcBridge {
   private maxgraphService = inject(MaxGraphService);
   private shapeSettingsService = inject(ShapeSettingsService);
   private namespacesManagerService = inject(NamespacesTransferPort);
+  private aasImportService = inject(AasImportService);
   private fileHandlingService = inject(FileHandlingService);
   private generateHandlingService = inject(GenerateHandlingService);
   private editorService = inject(EditorService);
@@ -70,6 +85,7 @@ export class EditorTauriBridge implements ITauriIpcBridge {
   private shapeConnectorService = inject(ShapeConnectorService);
   private matDialog = inject(MatDialog);
   private translate = inject(LanguageTranslationService);
+  private externalEditor = inject(ExternalEditorService);
   private document = inject(DOCUMENT);
 
   private hasCells = false;
@@ -152,7 +168,10 @@ export class EditorTauriBridge implements ITauriIpcBridge {
     this.getTranslation$()
       .pipe(takeUntilDestroyed(this.destroyRef), take(1))
       .subscribe(translation => {
-        this.ipcRenderer?.send(TAURI_EVENTS.SIGNAL.UPDATE_MENU_ITEM, {ids, payload: {enabled, translation}});
+        this.ipcRenderer?.send(TAURI_EVENTS.SIGNAL.UPDATE_MENU_ITEM, {
+          ids,
+          payload: {enabled, translation: withExternalEditorMenuLabels(translation, this.externalEditor.editorName())},
+        });
       });
   }
 
@@ -194,10 +213,13 @@ export class EditorTauriBridge implements ITauriIpcBridge {
     ipc.on(TAURI_EVENTS.SIGNAL.LOAD_SPECIFIC_FILE, (fileInfo: FileInfo) => this.fileHandlingService.onLoadModel(fileInfo));
     ipc.on(TAURI_EVENTS.SIGNAL.IMPORT_TO_WORKSPACE, (fileInfo: FileInfo) => this.fileHandlingService.onAddFileToNamespace(fileInfo));
     ipc.on(TAURI_EVENTS.SIGNAL.IMPORT_NAMESPACES, (fileInfo: FileInfo) => this.namespacesManagerService.onImportNamespaces(fileInfo));
+    ipc.on(TAURI_EVENTS.SIGNAL.IMPORT_AAS, (fileInfo: FileInfo) => this.aasImportService.onImportAas(fileInfo));
     ipc.on(TAURI_EVENTS.SIGNAL.COPY_TO_CLIPBOARD, () => this.fileHandlingService.onCopyToClipboard());
     ipc.on(TAURI_EVENTS.SIGNAL.SAVE_TO_WORKSPACE, () => this.fileHandlingService.onSaveAspectModelToWorkspace());
     ipc.on(TAURI_EVENTS.SIGNAL.EXPORT_MODEL, () => this.fileHandlingService.onExportAsAspectModelFile());
     ipc.on(TAURI_EVENTS.SIGNAL.EXPORT_NAMESPACES, () => this.namespacesManagerService.onExportNamespaces());
+    ipc.on(TAURI_EVENTS.SIGNAL.OPEN_IN_EXTERNAL_EDITOR, () => this.externalEditor.openCurrentModel());
+    ipc.on(TAURI_EVENTS.SIGNAL.OPEN_WORKSPACE_IN_EXTERNAL_EDITOR, () => this.externalEditor.openWorkspace());
     ipc.on(TAURI_EVENTS.SIGNAL.FILTER_MODEL_BY, (rule: ModelFilter) => this.filtersService.renderByFilter(rule));
     ipc.on(TAURI_EVENTS.SIGNAL.ZOOM_IN, () => this.zoomIn());
     ipc.on(TAURI_EVENTS.SIGNAL.ZOOM_OUT, () => this.editorService.zoomOut());
@@ -212,8 +234,13 @@ export class EditorTauriBridge implements ITauriIpcBridge {
     ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_HTML_DOCUMENTATION, () => this.generateHandlingService.onGenerateDocumentation());
     ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_OPEN_API_SPECIFICATION, () => this.generateHandlingService.onGenerateOpenApiSpec());
     ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_ASYNC_API_SPECIFICATION, () => this.generateHandlingService.onGenerateAsyncApiSpec());
-    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_AASX_XML, () => this.generateHandlingService.onGenerateAASXFile());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_AAS, () => this.generateHandlingService.onGenerateAASXFile());
     ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_JSON_PAYLOAD, () => this.generateHandlingService.onGenerateJsonSample());
     ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_JSON_SCHEMA, () => this.generateHandlingService.onGenerateJsonSchema());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_DIAGRAM, () => this.generateHandlingService.onGenerateDiagram());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_SQL, () => this.generateHandlingService.onGenerateSql());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_JSON_LD, () => this.generateHandlingService.onGenerateJsonLd());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_PARQUET_PAYLOAD, () => this.generateHandlingService.onGenerateParquetPayload());
+    ipc.on(TAURI_EVENTS.SIGNAL.GENERATE_JAVA_CLASSES, () => this.generateHandlingService.onGenerateJavaClasses());
   }
 }

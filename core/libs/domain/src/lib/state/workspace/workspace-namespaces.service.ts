@@ -13,6 +13,7 @@
 
 import {RdfNamingUtil} from '@ame/shared';
 import {computed, inject, Injectable, signal} from '@angular/core';
+import {ModelSource} from '../../model-api';
 import {LoadedFilesService} from '../../model-session';
 import {WorkspaceStore} from './workspace.store';
 
@@ -25,6 +26,7 @@ export class FileStatus {
   public dependencies: string[] = [];
   public missingDependencies: string[] = [];
   public aspectModelUrn = '';
+  public source?: ModelSource;
 
   constructor(public name: string) {}
 }
@@ -82,7 +84,8 @@ export class WorkspaceNamespacesService {
     }
 
     const allNamespaces = this.namespaces();
-    this.hasOutdatedFiles.set(Object.values(allNamespaces).some(files => files.some(f => f.outdated)));
+    // Files of read-only sources (e.g. GitHub) are marked as outdated but cannot be migrated.
+    this.hasOutdatedFiles.set(Object.values(allNamespaces).some(files => files.some(f => f.outdated && !f.source?.readOnly)));
 
     this.workspaceStore.setFiles(
       Object.entries(allNamespaces).flatMap(([ns, files]) =>
@@ -93,6 +96,7 @@ export class WorkspaceNamespacesService {
           aspectModelUrn: f.aspectModelUrn,
           loaded: f.loaded,
           outdated: f.outdated,
+          readOnly: !!f.source?.readOnly,
           errored: f.errored,
           isLoadedInWorkspace: f.isLoadedInWorkspace,
           sammVersion: f.sammVersion,

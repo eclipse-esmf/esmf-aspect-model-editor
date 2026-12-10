@@ -11,7 +11,18 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import {ConfirmDialogEnum, ConfirmDialogPort, ModelOpenerPort, ModelSessionFacade, TabsStore, WorkspaceFacade} from '@ame/domain';
+import {
+  ConfirmDialogEnum,
+  ConfirmDialogPort,
+  ExternalEditorService,
+  ModelOpenerPort,
+  ModelSessionFacade,
+  ModelSource,
+  ModelSourcesStore,
+  RefactoringDialogPort,
+  TabsStore,
+  WorkspaceFacade,
+} from '@ame/domain';
 import {
   ClipboardService,
   LanguageTranslationService,
@@ -19,11 +30,11 @@ import {
   OtherWindowsModelsService,
   TauriSignalsService,
 } from '@ame/shared';
-import {provideZonelessChangeDetection} from '@angular/core';
+import {provideZonelessChangeDetection, signal, WritableSignal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {NoopAnimationsModule} from '@angular/platform-browser/animations';
 import {TranslocoTestingModule} from '@jsverse/transloco';
-import {of} from 'rxjs';
+import {of, Subject, throwError} from 'rxjs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {FileStatus, SidebarStateService} from '../../sidebar-state.service';
 import {WorkspaceFileListComponent} from './workspace-file-list.component';
@@ -48,6 +59,8 @@ describe('WorkspaceFileListComponent', () => {
     openInNewTab: ReturnType<typeof vi.fn>;
     openInNewWindow: ReturnType<typeof vi.fn>;
   };
+  let refactoringDialogMock: {open: ReturnType<typeof vi.fn>; showUsages: ReturnType<typeof vi.fn>};
+  let externalEditorMock: {editorName: WritableSignal<string>; openFile: ReturnType<typeof vi.fn>; openFolder: ReturnType<typeof vi.fn>};
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -57,7 +70,9 @@ describe('WorkspaceFileListComponent', () => {
     confirmDialogMock = {open: vi.fn(() => of(ConfirmDialogEnum.ok))};
     modelApiMock = {
       deleteAspectModel: vi.fn(() => of(undefined)),
-      getStoragePath: vi.fn(() => of({storagePath: '/workspace'})),
+      getStoragePath: vi.fn((file?: {namespace: string; version: string; fileName: string; workspace?: string}) =>
+        of({storagePath: file ? `${file.workspace ?? '/workspace'}/${file.namespace}/${file.version}/${file.fileName}` : '/workspace'}),
+      ),
       getReferences: vi.fn(() => of({deletable: true, references: [], unreadableFiles: []})),
       deleteNamespace: vi.fn(() => of({deletable: true, references: [], unreadableFiles: []})),
     };
@@ -71,6 +86,8 @@ describe('WorkspaceFileListComponent', () => {
       openInNewTab: vi.fn(() => of(true)),
       openInNewWindow: vi.fn(),
     };
+    refactoringDialogMock = {open: vi.fn(() => of(null)), showUsages: vi.fn()};
+    externalEditorMock = {editorName: signal('VS Code'), openFile: vi.fn(), openFolder: vi.fn()};
 
     TestBed.configureTestingModule({
       imports: [
@@ -87,6 +104,8 @@ describe('WorkspaceFileListComponent', () => {
         {provide: WorkspaceFacade, useValue: modelApiMock},
         {provide: ModelSessionFacade, useValue: loadedFilesMock},
         {provide: ModelOpenerPort, useValue: modelOpenerMock},
+        {provide: RefactoringDialogPort, useValue: refactoringDialogMock},
+        {provide: ExternalEditorService, useValue: externalEditorMock},
         {
           provide: LanguageTranslationService,
           useValue: {
@@ -308,7 +327,7 @@ describe('WorkspaceFileListComponent', () => {
 
     component.deleteFile();
 
-    expect(modelApiMock.getReferences).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0', 'File1.ttl');
+    expect(modelApiMock.getReferences).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0', 'File1.ttl', undefined);
     expect(modelApiMock.getReferences.mock.invocationCallOrder[0]).toBeLessThan(confirmDialogMock.open.mock.invocationCallOrder[0]);
   });
 
@@ -368,9 +387,9 @@ describe('WorkspaceFileListComponent', () => {
       expect(component.isNamespaceDeleteDisabled()).toBe(false);
       component.deleteNamespace();
 
-      expect(modelApiMock.getReferences).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0');
+      expect(modelApiMock.getReferences).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0', undefined, undefined);
       expect(confirmDialogMock.open).toHaveBeenCalled();
-      expect(modelApiMock.deleteNamespace).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0');
+      expect(modelApiMock.deleteNamespace).toHaveBeenCalledWith('org.eclipse.esmf', '1.0.0', undefined);
       expect(tauriSignalsMock.call).toHaveBeenCalledWith('requestRefreshWorkspaces');
     });
 
@@ -400,6 +419,125 @@ describe('WorkspaceFileListComponent', () => {
 
     it('is disabled without a selected namespace', () => {
       expect(component.isNamespaceDeleteDisabled()).toBe(true);
+    });
+
+    it('opens the namespace version folder of the clicked namespace in the external editor', () => {
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="openNamespaceMenu"]');
+      button.click();
+
+      component.openNamespaceInExternalEditor();
+
+      expect(modelApiMock.getStoragePath).toHaveBeenCalledWith(expect.objectContaining({namespace: 'org.eclipse.esmf', version: '1.0.0'}));
+      expect(externalEditorMock.openFolder).toHaveBeenCalledWith('/workspace/org.eclipse.esmf/1.0.0');
+    });
+
+    it('does not open the external editor without a file of the namespace', () => {
+      component.prepareNamespaceMenu('org.eclipse.esmf:1.0.0');
+      component.openNamespaceInExternalEditor();
+
+      expect(externalEditorMock.openFolder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('open in external editor', () => {
+    it('opens the file at the path reported by the backend', () => {
+      const file = sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl')!;
+      component.prepare('org.eclipse.esmf:1.0.0', file);
+      component.openInExternalEditor();
+
+      expect(externalEditorMock.openFile).toHaveBeenCalledWith('/workspace/org.eclipse.esmf/1.0.0/File1.ttl');
+    });
+
+    it('opens the local copy of files of GitHub sources', () => {
+      const file = sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl') as FileStatus;
+      file.source = {type: 'github', id: 'gh', name: 'GitHub', path: '/home/ame/github/gh', readOnly: true, defaultWorkspace: false};
+      component.prepare('org.eclipse.esmf:1.0.0', file);
+      component.openInExternalEditor();
+
+      expect(externalEditorMock.openFile).toHaveBeenCalledWith('/home/ame/github/gh/org.eclipse.esmf/1.0.0/File1.ttl');
+    });
+
+    it('builds the path from the source root if the backend cannot locate the file', () => {
+      modelApiMock.getStoragePath.mockReturnValueOnce(throwError(() => new Error('not found')));
+      const file = sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl') as FileStatus;
+      file.source = {type: 'workspace', id: 'C:\\ws', name: 'ws', path: 'C:\\ws', readOnly: false, defaultWorkspace: false};
+      component.prepare('org.eclipse.esmf:1.0.0', file);
+      component.openInExternalEditor();
+
+      expect(externalEditorMock.openFile).toHaveBeenCalledWith('C:\\ws\\org.eclipse.esmf\\1.0.0\\File1.ttl');
+    });
+
+    it('does nothing without a selected file', () => {
+      component.openInExternalEditor();
+      expect(externalEditorMock.openFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refactorings', () => {
+    const file = () => sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl') as FileStatus;
+
+    it('renames a file of its workspace', () => {
+      file().source = {type: 'workspace', id: 'ws', name: 'Work', path: '/home/ame/work', readOnly: false, defaultWorkspace: false};
+      component.prepare('org.eclipse.esmf:1.0.0', file());
+
+      component.renameFile();
+
+      expect(refactoringDialogMock.open).toHaveBeenCalledWith({
+        type: 'RENAME_FILE',
+        namespace: 'org.eclipse.esmf',
+        version: '1.0.0',
+        fileName: 'File1.ttl',
+        source: '/home/ame/work',
+      });
+    });
+
+    it('creates a new version of a file', () => {
+      component.prepare('org.eclipse.esmf:1.0.0', file());
+
+      component.newFileVersion();
+
+      expect(refactoringDialogMock.open).toHaveBeenCalledWith(expect.objectContaining({type: 'NEW_VERSION', fileName: 'File1.ttl'}));
+    });
+
+    it.each([
+      [
+        'read-only',
+        (f: FileStatus) => (f.source = {type: 'github', id: 'gh', name: 'GitHub', path: '/gh', readOnly: true, defaultWorkspace: false}),
+      ],
+      ['outdated', (f: FileStatus) => (f.outdated = true)],
+      ['errored', (f: FileStatus) => (f.errored = true)],
+    ])('does not refactor %s files', (_case, arrange) => {
+      arrange(file());
+      component.prepare('org.eclipse.esmf:1.0.0', file());
+
+      expect(component.isRefactorable(file())).toBe(false);
+      component.renameFile();
+      expect(refactoringDialogMock.open).not.toHaveBeenCalled();
+    });
+
+    it('renames a namespace version and creates a new one', () => {
+      component.prepareNamespaceMenu('org.eclipse.esmf:1.0.0');
+
+      component.renameNamespace();
+      component.newNamespaceVersion();
+
+      expect(refactoringDialogMock.open).toHaveBeenNthCalledWith(1, {
+        type: 'RENAME_NAMESPACE',
+        namespace: 'org.eclipse.esmf',
+        version: '1.0.0',
+      });
+      expect(refactoringDialogMock.open).toHaveBeenNthCalledWith(2, {type: 'NEW_VERSION', namespace: 'org.eclipse.esmf', version: '1.0.0'});
+    });
+
+    it('keeps waiting for the dialog when the list is re-created by the workspace refresh', () => {
+      const closed = new Subject<null>();
+      refactoringDialogMock.open.mockReturnValue(closed);
+      component.prepare('org.eclipse.esmf:1.0.0', file());
+
+      component.renameFile();
+      fixture.destroy();
+
+      expect(closed.observed).toBe(true);
     });
   });
 
@@ -441,6 +579,37 @@ describe('WorkspaceFileListComponent', () => {
     component.copyFilePath();
 
     expect(copy).toHaveBeenCalledWith('/workspace/org.eclipse.esmf/1.0.0/File1.ttl');
+  });
+
+  it('should copy the path of the file in the source that contains it', () => {
+    const clipboard = TestBed.inject(ClipboardService);
+    const copy = vi.spyOn(clipboard, 'copy').mockImplementation(() => undefined);
+
+    const file = sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl') as FileStatus;
+    file.source = {type: 'github', id: 'gh', name: 'GitHub', path: '/home/ame/github/gh', readOnly: true, defaultWorkspace: false};
+    component.prepare('org.eclipse.esmf:1.0.0', file);
+    component.copyFilePath();
+
+    expect(modelApiMock.getStoragePath).toHaveBeenCalledWith({
+      namespace: 'org.eclipse.esmf',
+      version: '1.0.0',
+      fileName: 'File1.ttl',
+      workspace: '/home/ame/github/gh',
+    });
+    expect(copy).toHaveBeenCalledWith('/home/ame/github/gh/org.eclipse.esmf/1.0.0/File1.ttl');
+  });
+
+  it('should build the path from the source root if the backend cannot locate the file', () => {
+    const clipboard = TestBed.inject(ClipboardService);
+    const copy = vi.spyOn(clipboard, 'copy').mockImplementation(() => undefined);
+    modelApiMock.getStoragePath.mockReturnValueOnce(throwError(() => new Error('not found')));
+
+    const file = sidebarService.namespacesState.getFile('org.eclipse.esmf:1.0.0', 'File1.ttl') as FileStatus;
+    file.source = {type: 'workspace', id: '/data/second', name: 'Second', path: '/data/second', readOnly: false, defaultWorkspace: false};
+    component.prepare('org.eclipse.esmf:1.0.0', file);
+    component.copyFilePath();
+
+    expect(copy).toHaveBeenCalledWith('/data/second/org.eclipse.esmf/1.0.0/File1.ttl');
   });
 
   it('should identify current file correctly', () => {
@@ -593,6 +762,92 @@ describe('WorkspaceFileListComponent', () => {
 
       expect(row('File1.ttl').classList).not.toContain('selected--linked');
       expect(row('File1.ttl').classList).not.toContain('selected');
+    });
+  });
+  describe('source groups', () => {
+    const defaultWs: ModelSource = {
+      type: 'workspace',
+      id: '/default',
+      name: 'models',
+      path: '/default',
+      readOnly: false,
+      defaultWorkspace: true,
+    };
+    const otherWs: ModelSource = {type: 'workspace', id: '/other', name: 'other', path: '/other', readOnly: false, defaultWorkspace: false};
+    const github: ModelSource = {
+      type: 'github',
+      id: 'gh1',
+      name: 'owner/repo@main',
+      path: '/cache/gh1',
+      readOnly: true,
+      defaultWorkspace: false,
+    };
+    let ghFile: FileStatus;
+
+    beforeEach(() => {
+      TestBed.inject(ModelSourcesStore).sources.set([github, otherWs, defaultWs]);
+      const other = new FileStatus('Other.ttl');
+      other.source = otherWs;
+      sidebarService.namespacesState.setFile('com.other:1.0.0', other);
+      ghFile = new FileStatus('Remote.ttl');
+      ghFile.source = github;
+      sidebarService.namespacesState.setFile('com.remote:1.0.0', ghFile);
+      fixture.detectChanges();
+    });
+
+    it('should order default workspace, other workspaces and GitHub sources', () => {
+      const groups = component.groups();
+      expect(groups.map(group => group.key)).toEqual(['/default', '/other', 'gh1']);
+      expect(groups[0].namespaces.map(ns => ns.key)).toEqual(['org.eclipse.esmf:1.0.0']);
+      expect(groups[2].readOnly).toBe(true);
+      expect(component.showSourceHeaders()).toBe(true);
+    });
+
+    it('should render source headers with a read-only badge for GitHub sources', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="workspace-source-github"]')).toBeTruthy();
+      expect(el.querySelectorAll('[data-testid="workspace-source-read-only"]')).toHaveLength(1);
+    });
+
+    it('should only show the element list for read-only models', () => {
+      const select = vi.spyOn(component, 'selectFile').mockImplementation(() => undefined);
+      component.promptOpenFile('com.remote:1.0.0', ghFile);
+      expect(select).toHaveBeenCalledWith('com.remote:1.0.0', ghFile);
+      expect(modelOpenerMock.promptAndOpen).not.toHaveBeenCalled();
+      expect(component.isReadOnly(ghFile)).toBe(true);
+    });
+
+    it('should copy the GitHub link for files of GitHub sources', () => {
+      TestBed.inject(ModelSourcesStore).config.set({
+        version: 1,
+        workspaces: ['/default'],
+        githubSources: [{id: 'gh1', host: 'github.com', owner: 'owner', repository: 'repo', ref: 'feature/x', directory: 'models'}],
+      });
+      ghFile.source = {...github, path: '/cache/gh1'};
+      modelApiMock.getStoragePath.mockReturnValue(of({storagePath: '/cache/gh1/com.remote/1.0.0/Remote.ttl'}));
+      const copy = vi.spyOn(TestBed.inject(ClipboardService), 'copy').mockImplementation(() => undefined);
+
+      component.prepare('com.remote:1.0.0', ghFile);
+      component.copyFilePath();
+
+      expect(copy).toHaveBeenCalledWith('https://github.com/owner/repo/blob/feature/x/models/com.remote/1.0.0/Remote.ttl');
+    });
+
+    it('should offer to open every source folder in the external editor next to its header', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      const buttons = el.querySelectorAll<HTMLButtonElement>('[data-testid="workspace-source-open-in-editor"]');
+      expect(buttons).toHaveLength(3);
+      expect(el.querySelector('button.source [data-testid="workspace-source-open-in-editor"]')).toBeNull();
+
+      buttons[1].click();
+
+      expect(externalEditorMock.openFolder).toHaveBeenCalledWith('/other');
+      expect(component.isSourceCollapsed('/other')).toBe(false);
+    });
+
+    it('should hide source headers with a single source', () => {
+      TestBed.inject(ModelSourcesStore).sources.set([defaultWs]);
+      expect(component.showSourceHeaders()).toBe(false);
     });
   });
 });

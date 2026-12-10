@@ -48,6 +48,14 @@ export class HttpHeaderBuilder {
     return this;
   }
 
+  withTargetWorkspace(workspace?: string | null): HttpHeaderBuilder {
+    if (workspace) {
+      this.httpHeaders = this.httpHeaders.append('ame-target-workspace', workspace);
+    }
+
+    return this;
+  }
+
   build(): HttpHeaders {
     return this.httpHeaders;
   }

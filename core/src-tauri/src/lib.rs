@@ -13,11 +13,16 @@
 
 pub mod backend;
 pub mod commands;
+pub mod external_editor;
+pub mod files;
+pub mod github;
 pub mod menu;
+pub mod plugin_menu;
 pub mod session;
 
 use backend::{clean_up_backend, start_backend, BackendState};
 use commands::*;
+use github::*;
 use session::{SessionState, SessionWindow, SESSION_FILE_NAME};
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
@@ -43,6 +48,7 @@ pub fn run() {
     .manage(AppWindowState::new())
     .manage(ContextMenuState::new())
     .manage(SessionState::new())
+    .manage(GithubTokenState::new())
     .setup(setup_app)
     .on_menu_event(|app, event| {
       // Native menu actions need the backend; ignore them until it is ready.
@@ -72,9 +78,10 @@ pub fn run() {
             get_backend_port,
             get_backend_status,
             retry_backend_start,
+            reload_backend,
             quit_app,
             open_external_link,
-            open_in_vscode_or_default,
+            external_editor::open_in_external_editor,
             copy_to_clipboard,
             write_print_file,
             open_print_window,
@@ -91,6 +98,12 @@ pub fn run() {
             set_window_title,
             update_menu_item,
             translate_menu_items,
+            plugin_menu::set_plugin_menu,
+            files::save_file,
+            github_token_set,
+            github_token_delete,
+            github_token_info,
+            github_source_action,
         ])
     .build(tauri::generate_context!())
     .expect("error while building Tauri application");

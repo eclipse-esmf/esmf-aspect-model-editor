@@ -99,8 +99,20 @@ td.mxPopupMenuIcon .geIcon {
   _height: 26px;
 }
 
-tr.mxPopupMenuItemHxover {
-  background-color: var(--ame-surface-hover, #eeeeee);
+td.mxPopupMenuItem.mxDisabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+td.mxPopupMenuItem > img {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+/* maxGraph sets this class on the row under the mouse */
+tr.mxPopupMenuItemHover {
+  background-color: color-mix(in srgb, var(--ame-primary) 22%, transparent);
   color: var(--ame-font, black);
 }
 

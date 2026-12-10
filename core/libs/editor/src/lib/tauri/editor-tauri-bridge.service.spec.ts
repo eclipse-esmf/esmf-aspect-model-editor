@@ -11,13 +11,15 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import {FiltersService, LoadedFilesService, NamespacesTransferPort} from '@ame/domain';
+import {ExternalEditorService, FiltersService, LoadedFilesService, NamespacesTransferPort} from '@ame/domain';
 import {MaxGraphService, ShapeConnectorService} from '@ame/graph';
 import {IPC_RENDERER, LanguageTranslationService, TAURI_EVENTS} from '@ame/shared';
+import {WritableSignal, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
 import {BehaviorSubject, of} from 'rxjs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {AasImportService} from '../aas-import/aas-import.service';
 import {ShapeSettingsService} from '../editor-dialog/services/shape-settings.service';
 import {FileHandlingService} from '../editor-toolbar/services/file-handling.service';
 import {GenerateHandlingService} from '../editor-toolbar/services/generate-handling.service';
@@ -40,11 +42,26 @@ describe('EditorTauriBridge', () => {
   let editorService: any;
   let fileHandlingService: any;
   let shapeSettingsService: any;
+  let generateHandlingService: any;
+  let aasImportService: any;
+  let externalEditor: {editorName: WritableSignal<string>; openCurrentModel: any; openWorkspace: any};
+  let translation: any;
 
   beforeEach(() => {
     ipcMock = createIpcMock();
     editorService = {zoomIn: vi.fn(), zoomOut: vi.fn(), fit: vi.fn(), actualSize: vi.fn(), formatModel: vi.fn()};
     fileHandlingService = {loadEmptyModel: vi.fn(() => of(true)), onValidateFile: vi.fn(), onCopyToClipboard: vi.fn()};
+    generateHandlingService = {
+      onGenerateDocumentation: vi.fn(),
+      onGenerateDiagram: vi.fn(),
+      onGenerateSql: vi.fn(),
+      onGenerateJsonLd: vi.fn(),
+      onGenerateParquetPayload: vi.fn(),
+      onGenerateJavaClasses: vi.fn(),
+    };
+    aasImportService = {onImportAas: vi.fn()};
+    externalEditor = {editorName: signal('Cursor'), openCurrentModel: vi.fn(), openWorkspace: vi.fn()};
+    translation = {menu: {file: {openInExternalEditor: 'Open in {{editor}}'}}};
     shapeSettingsService = {
       selectedCells$: new BehaviorSubject([]),
       hasSelection$: new BehaviorSubject(false),
@@ -59,7 +76,8 @@ describe('EditorTauriBridge', () => {
         {provide: EditorService, useValue: editorService},
         {provide: FileHandlingService, useValue: fileHandlingService},
         {provide: ShapeSettingsService, useValue: shapeSettingsService},
-        {provide: GenerateHandlingService, useValue: {onGenerateDocumentation: vi.fn()}},
+        {provide: GenerateHandlingService, useValue: generateHandlingService},
+        {provide: AasImportService, useValue: aasImportService},
         {provide: SaveModelDialogService, useValue: {openDialog: vi.fn(() => of(true))}},
         {provide: ModelSavingTrackerService, useValue: {isSaved$: of(true)}},
         {provide: LoadedFilesService, useValue: {currentLoadedFile: {cachedFile: {get: vi.fn()}}}},
@@ -68,9 +86,10 @@ describe('EditorTauriBridge', () => {
         {provide: NamespacesTransferPort, useValue: {onImportNamespaces: vi.fn(), onExportNamespaces: vi.fn()}},
         {provide: FiltersService, useValue: {renderByFilter: vi.fn()}},
         {provide: MatDialog, useValue: {open: vi.fn()}},
+        {provide: ExternalEditorService, useValue: externalEditor},
         {
           provide: LanguageTranslationService,
-          useValue: {language: {}, translateService: {getActiveLang: () => 'en'}, getTranslation: vi.fn(() => of({}))},
+          useValue: {language: translation, translateService: {getActiveLang: () => 'en'}, getTranslation: vi.fn(() => of({}))},
         },
       ],
     });
@@ -90,6 +109,45 @@ describe('EditorTauriBridge', () => {
     expect(shapeSettingsService.editSelectedCell).toHaveBeenCalled();
   });
 
+  it('delegates the SDK generator menu signals to the generate handling', () => {
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.GENERATE_DIAGRAM)?.();
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.GENERATE_SQL)?.();
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.GENERATE_JSON_LD)?.();
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.GENERATE_PARQUET_PAYLOAD)?.();
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.GENERATE_JAVA_CLASSES)?.();
+
+    expect(generateHandlingService.onGenerateDiagram).toHaveBeenCalled();
+    expect(generateHandlingService.onGenerateSql).toHaveBeenCalled();
+    expect(generateHandlingService.onGenerateJsonLd).toHaveBeenCalled();
+    expect(generateHandlingService.onGenerateParquetPayload).toHaveBeenCalled();
+    expect(generateHandlingService.onGenerateJavaClasses).toHaveBeenCalled();
+  });
+
+  it('imports the Asset Administration Shell chosen in the native file dialog', () => {
+    const fileInfo = {path: '/tmp/Shell.aasx', name: 'Shell.aasx', content: new Uint8Array([1, 2])};
+
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.IMPORT_AAS)?.(fileInfo);
+
+    expect(aasImportService.onImportAas).toHaveBeenCalledWith(fileInfo);
+  });
+
+  it('enables the generator menu items only while the editor shows a model', () => {
+    shapeSettingsService.hasCellsSubject$.next(true);
+
+    expect(ipcMock.send).toHaveBeenCalledWith(
+      TAURI_EVENTS.SIGNAL.UPDATE_MENU_ITEM,
+      expect.objectContaining({
+        ids: expect.arrayContaining([
+          'GENERATE_DIAGRAM',
+          'GENERATE_SQL',
+          'GENERATE_JSON_LD',
+          'GENERATE_PARQUET_PAYLOAD',
+          'GENERATE_JAVA_CLASSES',
+        ]),
+      }),
+    );
+  });
+
   it('loads an empty model on NEW_EMPTY_MODEL when current model is saved', () => {
     ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.NEW_EMPTY_MODEL)!();
     expect(fileHandlingService.loadEmptyModel).toHaveBeenCalled();
@@ -106,6 +164,27 @@ describe('EditorTauriBridge', () => {
       TAURI_EVENTS.SIGNAL.UPDATE_MENU_ITEM,
       expect.objectContaining({ids: ['OPEN_SELECTED_ELEMENT', 'CONNECT_ELEMENTS']}),
     );
+  });
+
+  it('opens the current model and the workspace in the external editor', () => {
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.OPEN_IN_EXTERNAL_EDITOR)!();
+    ipcMock.handlers.get(TAURI_EVENTS.SIGNAL.OPEN_WORKSPACE_IN_EXTERNAL_EDITOR)!();
+
+    expect(externalEditor.openCurrentModel).toHaveBeenCalledOnce();
+    expect(externalEditor.openWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it('enables "Open in external editor" with a model and labels it with the configured editor', () => {
+    shapeSettingsService.hasCellsSubject$.next(true);
+
+    expect(ipcMock.send).toHaveBeenCalledWith(
+      TAURI_EVENTS.SIGNAL.UPDATE_MENU_ITEM,
+      expect.objectContaining({
+        ids: expect.arrayContaining(['OPEN_IN_EXTERNAL_EDITOR']),
+        payload: {enabled: true, translation: {menu: {file: {openInExternalEditor: 'Open in Cursor'}}}},
+      }),
+    );
+    expect(translation.menu.file.openInExternalEditor).toBe('Open in {{editor}}');
   });
 
   it('enables the remove menu item when only a connection is selected', () => {

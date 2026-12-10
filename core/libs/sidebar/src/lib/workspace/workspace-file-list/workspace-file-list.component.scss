@@ -58,6 +58,20 @@
   overflow-x: hidden;
   padding-bottom: 1rem;
 
+  .source-content--indented {
+    padding-left: 8px;
+  }
+
+  .source-empty {
+    margin: 8px 16px 0 32px;
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
+  .file.read-only-file .content span {
+    opacity: 0.8;
+  }
+
   .namespace-row {
     display: flex;
     align-items: center;
@@ -237,4 +251,12 @@
 // A disabled menu item does not receive pointer events, so its tooltip sits on a wrapper.
 .menu-item-wrapper {
   display: block;
+}
+
+.content .read-only {
+  margin-left: 4px;
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
 }

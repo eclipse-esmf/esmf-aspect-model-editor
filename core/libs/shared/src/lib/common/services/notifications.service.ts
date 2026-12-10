@@ -13,8 +13,21 @@
 
 import {EventEmitter, inject, Injectable} from '@angular/core';
 import {ToastrService} from 'ngx-toastr';
+import {take} from 'rxjs';
 import {NotificationType} from '../enums';
 import {NotificationModel} from '../model';
+
+export interface NotificationOptions {
+  title?: string;
+  message?: string;
+  link?: string;
+  timeout?: number;
+  hidePopup?: boolean;
+  onClick?: () => void;
+}
+
+/** Display time for messages that are longer than a short confirmation, e.g. errors with a cause or messages of plugins. */
+export const READABLE_NOTIFICATION_TIMEOUT = 5000;
 
 @Injectable({providedIn: 'root'})
 export class NotificationsService {
@@ -101,13 +114,16 @@ export class NotificationsService {
     }
   }
 
-  info({title = '', message = '', link = '', timeout = 2000, hidePopup = false}) {
+  info({title = '', message = '', link = '', timeout = 2000, hidePopup = false, onClick}: NotificationOptions = {}) {
     timeout = timeout !== null && timeout !== undefined ? timeout : 2000;
     const notification = new NotificationModel(title, message, link, NotificationType.Info);
     this.notifications.unshift(notification);
     this.badgeText.emit(`${this.notifications.length}`);
     if (!hidePopup) {
-      this.toastr.info(message, title, {timeOut: timeout});
+      const toast = this.toastr.info(message, title, {timeOut: timeout});
+      if (onClick) {
+        toast?.onTap?.pipe(take(1)).subscribe(() => onClick());
+      }
     }
   }
 

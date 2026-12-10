@@ -18,6 +18,8 @@ export interface WorkspaceFileItem {
   aspectModelUrn: string;
   loaded: boolean;
   outdated: boolean;
+  /** Whether the file belongs to a read-only source (e.g. GitHub) and therefore cannot be migrated or changed. */
+  readOnly?: boolean;
   errored: boolean;
   isLoadedInWorkspace: boolean;
   sammVersion?: string;
@@ -29,4 +31,12 @@ export interface WorkspaceSelection {
   namespace: string;
   file: string;
   aspectModelUrn: string;
+}
+
+/** Splits a workspace namespace key `org.example:1.0.0` into namespace and version. */
+export function splitNamespaceKey(namespaceKey: string): {namespace: string; version: string} {
+  const index = namespaceKey.lastIndexOf(':');
+  return index < 0
+    ? {namespace: namespaceKey, version: ''}
+    : {namespace: namespaceKey.substring(0, index), version: namespaceKey.substring(index + 1)};
 }

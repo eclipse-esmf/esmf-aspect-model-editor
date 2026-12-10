@@ -11,10 +11,19 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import {ModelOpenerPort, WorkspaceFacade, WorkspaceStore} from '@ame/domain';
-import {ClipboardService, LanguageTranslationService, NotificationsService} from '@ame/shared';
-import {KeyValuePipe} from '@angular/common';
-import {Component, DestroyRef, effect, inject, signal} from '@angular/core';
+import {
+  ExternalEditorService,
+  ModelOpenerPort,
+  ModelSource,
+  ModelSourcesStore,
+  RefactoringDialogPort,
+  RefactoringRequest,
+  splitNamespaceKey,
+  WorkspaceFacade,
+  WorkspaceStore,
+} from '@ame/domain';
+import {ClipboardService, LanguageTranslationService, NotificationsService, parentDirectory} from '@ame/shared';
+import {Component, computed, DestroyRef, effect, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatMiniFabButton} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
@@ -23,9 +32,18 @@ import {MatInput} from '@angular/material/input';
 import {MatMenu, MatMenuItem, MatMenuTrigger} from '@angular/material/menu';
 import {MatTooltip} from '@angular/material/tooltip';
 import {TranslocoDirective} from '@jsverse/transloco';
+import {catchError, map, Observable, of} from 'rxjs';
 import {FileStatus, SidebarStateService} from '../../sidebar-state.service';
 import {WorkspaceDeletionService} from '../workspace-deletion/workspace-deletion.service';
 import {WorkspaceMigrateComponent} from '../workspace-migrate/workspace-migrate.component';
+import {WorkspaceSourceHeaderComponent} from '../workspace-source-header/workspace-source-header.component';
+
+export interface SourceGroup {
+  key: string;
+  source?: ModelSource;
+  readOnly: boolean;
+  namespaces: {key: string; files: FileStatus[]}[];
+}
 
 @Component({
   selector: 'ame-workspace-file-list',
@@ -41,14 +59,17 @@ import {WorkspaceMigrateComponent} from '../workspace-migrate/workspace-migrate.
     MatMenu,
     MatMenuItem,
     WorkspaceMigrateComponent,
+    WorkspaceSourceHeaderComponent,
     TranslocoDirective,
-    KeyValuePipe,
   ],
 })
 export class WorkspaceFileListComponent {
   private readonly notificationService = inject(NotificationsService);
   private readonly modelApiService = inject(WorkspaceFacade);
   private readonly modelOpener = inject(ModelOpenerPort, {optional: true});
+  private readonly refactoringDialog = inject(RefactoringDialogPort, {optional: true});
+  /** Refactorings are offered by the editor; without it (e.g. in isolated views) the menu entries are hidden. */
+  public readonly refactoringAvailable = !!this.refactoringDialog;
   private readonly translate = inject(LanguageTranslationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly clipboard = inject(ClipboardService);
@@ -56,13 +77,43 @@ export class WorkspaceFileListComponent {
   public readonly sidebarService = inject(SidebarStateService);
   public readonly workspaceStore = inject(WorkspaceStore);
   public readonly deletion = inject(WorkspaceDeletionService);
+  private readonly modelSources = inject(ModelSourcesStore);
+  public readonly externalEditor = inject(ExternalEditorService);
 
   public readonly menuSelection = signal<{namespace: string; file: FileStatus} | null>(null);
   public readonly namespaceMenuSelection = signal<string | null>(null);
+  /** Any file of the namespace selected in the namespace menu; locates the namespace folder of the right source. */
+  private readonly namespaceMenuFile = signal<FileStatus | null>(null);
   public readonly foldedStatus = signal(false);
   public readonly searched = signal<Record<string, FileStatus[]>>({});
   public readonly folded = signal<Record<string, boolean>>({});
   public readonly searchString = signal('');
+  public readonly collapsedSources = signal<ReadonlySet<string>>(new Set());
+
+  public readonly groups = computed<SourceGroup[]>(() => {
+    const sources = this.modelSources.sources();
+    const order = [...sources].sort((a, b) => rank(a) - rank(b));
+    const groups = new Map<string, SourceGroup>(
+      order.map(source => [source.id, {key: source.id, source, readOnly: source.readOnly, namespaces: []}]),
+    );
+    const fallbackKey = order.find(source => source.defaultWorkspace)?.id ?? '';
+
+    for (const [namespace, files] of Object.entries(this.searched()).sort(([a], [b]) => a.localeCompare(b))) {
+      const bySource = new Map<string, FileStatus[]>();
+      for (const file of files) {
+        const key = file.source?.id && groups.has(file.source.id) ? file.source.id : fallbackKey;
+        bySource.set(key, [...(bySource.get(key) ?? []), file]);
+      }
+      for (const [key, sourceFiles] of bySource) {
+        if (!groups.has(key)) groups.set(key, {key, readOnly: false, namespaces: []});
+        groups.get(key)?.namespaces.push({key: namespace, files: sourceFiles});
+      }
+    }
+
+    return [...groups.values()].filter(group => group.namespaces.length || (!this.searchString() && group.source));
+  });
+
+  public readonly showSourceHeaders = computed(() => this.modelSources.sources().length > 1);
 
   public get namespaces() {
     return this.sidebarService.namespacesState.namespaces();
@@ -165,7 +216,13 @@ export class WorkspaceFileListComponent {
     if (!selection) return false;
 
     const {file} = selection;
-    return !(file.outdated || file.errored);
+    return !(file.outdated || file.errored || this.isReadOnly(file));
+  }
+
+  public openTooltip(): string {
+    return this.isReadOnly(this.menuSelection()?.file)
+      ? this.translate.translateService.translate('modelSources.sidebar.readOnlyOpen')
+      : '';
   }
 
   public openContextMenu($event: MouseEvent, namespace: string, file: FileStatus, trigger: MatMenuTrigger) {
@@ -177,7 +234,7 @@ export class WorkspaceFileListComponent {
 
   public loadInNewTab() {
     const selection = this.menuSelection();
-    if (!selection || selection.file.outdated || selection.file.errored) return;
+    if (!selection || !this.isOpenable()) return;
 
     this.modelOpener
       ?.openInNewTab({
@@ -192,7 +249,7 @@ export class WorkspaceFileListComponent {
 
   public loadInNewWindow() {
     const selection = this.menuSelection();
-    if (!selection || selection.file.outdated || selection.file.errored) return;
+    if (!selection || !this.isOpenable()) return;
 
     this.modelOpener?.openInNewWindow({
       namespace: selection.namespace,
@@ -237,8 +294,23 @@ export class WorkspaceFileListComponent {
     return namespace ? this.deletion.blockReasonText('namespace', this.deletion.namespaceBlockReason(namespace)) : '';
   }
 
-  public prepareNamespaceMenu(namespace: string) {
+  public prepareNamespaceMenu(namespace: string, file?: FileStatus) {
     this.namespaceMenuSelection.set(namespace);
+    this.namespaceMenuFile.set(file ?? null);
+  }
+
+  public openNamespaceInExternalEditor() {
+    const namespace = this.namespaceMenuSelection();
+    const file = this.namespaceMenuFile();
+    if (!namespace || !file) return;
+
+    this.resolveFilePath(namespace, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(path => this.externalEditor.openFolder(parentDirectory(path)));
+  }
+
+  public openSourceInExternalEditor(source: ModelSource) {
+    if (source.path) this.externalEditor.openFolder(source.path);
   }
 
   public deleteNamespace() {
@@ -248,7 +320,56 @@ export class WorkspaceFileListComponent {
     this.deletion.deleteNamespace(namespace).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
+  /** Renaming and new versions change files of writable workspaces only; broken files cannot be loaded by the backend. */
+  public isRefactorable(file: FileStatus | undefined): boolean {
+    return this.refactoringAvailable && !!file && !this.isReadOnly(file) && !file.outdated && !file.errored;
+  }
+
+  public renameFile() {
+    this.refactorFile('RENAME_FILE');
+  }
+
+  public newFileVersion() {
+    this.refactorFile('NEW_VERSION');
+  }
+
+  public renameNamespace() {
+    this.refactorNamespace('RENAME_NAMESPACE');
+  }
+
+  public newNamespaceVersion() {
+    this.refactorNamespace('NEW_VERSION');
+  }
+
+  private refactorFile(type: 'RENAME_FILE' | 'NEW_VERSION') {
+    const selection = this.menuSelection();
+    if (!selection || !this.isRefactorable(selection.file)) return;
+
+    this.openRefactoring({
+      type,
+      ...splitNamespaceKey(selection.namespace),
+      fileName: selection.file.name,
+      source: selection.file.source?.path,
+    });
+  }
+
+  private refactorNamespace(type: 'RENAME_NAMESPACE' | 'NEW_VERSION') {
+    const namespace = this.namespaceMenuSelection();
+    if (!namespace || !this.refactoringAvailable) return;
+
+    this.openRefactoring({type, ...splitNamespaceKey(namespace)});
+  }
+
+  private openRefactoring(request: RefactoringRequest) {
+    // Not bound to this component: applying refreshes the workspace, which re-creates this list before the dialog closes
+    this.refactoringDialog?.open(request).subscribe();
+  }
+
   public promptOpenFile(namespace: string, file: FileStatus) {
+    if (this.isReadOnly(file)) {
+      this.selectFile(namespace, file);
+      return;
+    }
     if (file.outdated || file.errored || this.isCurrentFile(namespace, file.name)) {
       return;
     }
@@ -264,7 +385,7 @@ export class WorkspaceFileListComponent {
 
   public openFile() {
     const selection = this.menuSelection();
-    if (!selection || selection.file.outdated || selection.file.errored) return;
+    if (!selection || !this.isOpenable()) return;
 
     this.modelOpener
       ?.openInCurrentWindow({
@@ -292,41 +413,82 @@ export class WorkspaceFileListComponent {
     const selection = this.menuSelection();
     if (!selection) return;
 
-    this.modelApiService
-      .getStoragePath()
+    const {namespace, file} = selection;
+    this.resolveFilePath(namespace, file)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: response => {
-          const rootPath = response?.storagePath || response?.path || '';
-          const osFilePath = this.buildOsFilePath(rootPath, selection.namespace, selection.file.name);
-          this.copyToClipboard(osFilePath);
-        },
-        error: () => {
-          const fallback = `${selection.namespace.replace(':', '/')}/${selection.file.name}`;
-          this.copyToClipboard(fallback);
-        },
-      });
+      .subscribe(path => this.copyLocation(file, path));
+  }
+
+  /** Files of GitHub sources are opened from their local copy. */
+  public openInExternalEditor() {
+    const selection = this.menuSelection();
+    if (!selection) return;
+
+    this.resolveFilePath(selection.namespace, selection.file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(path => this.externalEditor.openFile(path));
+  }
+
+  /** The local path of the file as reported by the backend, otherwise derived from the source root. */
+  private resolveFilePath(namespace: string, file: FileStatus): Observable<string> {
+    const fallback = this.buildOsFilePath(file.source?.path || '', namespace, file.name);
+    if (!namespace.includes(':')) return of(fallback);
+
+    return this.modelApiService
+      .getStoragePath({
+        ...splitNamespaceKey(namespace),
+        fileName: file.name,
+        workspace: file.source?.path,
+      })
+      .pipe(
+        map(response => response?.storagePath || fallback),
+        catchError(() => of(fallback)),
+      );
+  }
+
+  private copyLocation(file: FileStatus, localPath: string) {
+    const url = this.githubFileUrl(file, localPath);
+    this.copyToClipboard(url ?? localPath, url ? 'sidebar.fileMenu.copiedGithubUrl' : 'sidebar.fileMenu.copiedFilePath');
+  }
+
+  private githubFileUrl(file: FileStatus, localPath: string): string | null {
+    const source = file.source;
+    if (source?.type !== 'github') return null;
+    const config = this.modelSources.config()?.githubSources.find(github => github.id === source.id);
+    if (!config) return null;
+
+    const root = source.path.replace(/\\/g, '/').replace(/\/+$/, '');
+    const path = localPath.replace(/\\/g, '/');
+    if (!root || !path.startsWith(`${root}/`)) return null;
+
+    const segments = [...(config.directory ?? '').split('/'), ...path.substring(root.length + 1).split('/')].filter(
+      segment => segment.length,
+    );
+    const encode = (value: string) => value.split('/').map(encodeURIComponent).join('/');
+    return `https://${config.host || 'github.com'}/${encode(config.owner)}/${encode(config.repository)}/blob/${encode(config.ref)}/${segments.map(encodeURIComponent).join('/')}`;
   }
 
   private buildOsFilePath(storagePath: string, namespaceKey: string, fileName: string): string {
     if (!storagePath) {
-      return `${namespaceKey.replace(':', '/')}/${fileName}`;
+      return `${namespaceKey.replace(/:([^:]*)$/, '/$1')}/${fileName}`;
     }
 
     const isWindows = storagePath.includes('\\');
     const sep = isWindows ? '\\' : '/';
     const cleanStoragePath = storagePath.replace(/[/\\]+$/, '');
 
-    const [namespace, version] = namespaceKey.split(':');
+    const separator = namespaceKey.lastIndexOf(':');
+    const [namespace, version] =
+      separator < 0 ? [namespaceKey, ''] : [namespaceKey.substring(0, separator), namespaceKey.substring(separator + 1)];
     const segments = version ? [namespace, version, fileName] : [namespace, fileName];
 
     return `${cleanStoragePath}${sep}${segments.join(sep)}`;
   }
 
-  private copyToClipboard(text: string) {
+  private copyToClipboard(text: string, titleKey = 'sidebar.fileMenu.copiedFilePath') {
     this.clipboard.copy(text);
 
-    const title = this.translate.translateService.translate('sidebar.fileMenu.copiedFilePath') || 'File path copied to clipboard';
+    const title = this.translate.translateService.translate(titleKey) || 'Copied to clipboard';
     this.notificationService.success({title, message: text});
   }
 
@@ -338,6 +500,22 @@ export class WorkspaceFileListComponent {
     return namespaces.sort((n1, n2) => (n1.key >= n2.key ? 1 : -1));
   }
 
+  public toggleSource(key: string) {
+    this.collapsedSources.update(keys => {
+      const next = new Set(keys);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  public isSourceCollapsed(key: string): boolean {
+    return this.showSourceHeaders() && this.collapsedSources().has(key) && !this.searchString();
+  }
+
+  public isReadOnly(file: FileStatus | undefined): boolean {
+    return !!file?.source?.readOnly;
+  }
+
   public toggleNamespaceFold(namespaceKey: string) {
     const currentFolded = this.folded();
     this.folded.set({
@@ -347,6 +525,20 @@ export class WorkspaceFileListComponent {
   }
 
   public getFileTooltip(namespaceKey: string, file: FileStatus): string {
+    const tooltip = this.getStateTooltip(namespaceKey, file);
+    return file.source && (file.source.readOnly || this.modelSources.sources().length > 1)
+      ? `${tooltip} · ${this.sourceTooltip(file)}`
+      : tooltip;
+  }
+
+  public sourceTooltip(file: FileStatus): string {
+    const source = file.source;
+    if (!source) return '';
+    const key = source.readOnly ? 'modelSources.sidebar.readOnlySource' : 'modelSources.sidebar.workspaceSource';
+    return this.translate.translateService.translate(key, {name: source.name});
+  }
+
+  private getStateTooltip(namespaceKey: string, file: FileStatus): string {
     if (this.isCurrentFile(namespaceKey, file.name)) {
       const tooltip = this.translate.language.tooltips?.currentFile || 'Currently opened file';
       return `${file.name} (${tooltip})`;
@@ -373,4 +565,9 @@ export class WorkspaceFileListComponent {
   hasMissingReferences(file: FileStatus): boolean {
     return !file.errored && !!file.missingDependencies?.length;
   }
+}
+
+function rank(source: ModelSource): number {
+  if (source.defaultWorkspace) return 0;
+  return source.type === 'workspace' ? 1 : 2;
 }

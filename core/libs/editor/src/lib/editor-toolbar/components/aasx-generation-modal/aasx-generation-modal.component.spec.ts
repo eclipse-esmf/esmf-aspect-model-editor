@@ -12,6 +12,7 @@
  */
 
 import {LoadedFilesService, ModelApiPort, NamespaceFile, RdfPort} from '@ame/domain';
+import {FileSaverService} from '@ame/shared';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatDialogRef} from '@angular/material/dialog';
 import {BrowserAnimationsModule} from '@angular/platform-browser/animations';
@@ -47,10 +48,12 @@ describe('AASXGenerationModalComponent', () => {
         TranslocoTestingModule.forRoot({langs: {en: {}}, translocoConfig: {availableLangs: ['en'], defaultLang: 'en'}}),
       ],
       providers: [
+        {provide: FileSaverService, useValue: {download: vi.fn()}},
         {provide: MatDialogRef, useValue: dialogRef},
         MockProvider(ModelApiPort, {
           generateAASX: vi.fn(() => of('aasx blob content')),
-          generatetAASasXML: vi.fn(() => of('<xml></xml>')),
+          generateAASasXML: vi.fn(() => of('<xml></xml>')),
+          generateAASasJSON: vi.fn(() => of('{"assetAdministrationShells":[]}')),
         }),
         MockProvider(RdfPort, {
           serializeModel: vi.fn(() => 'turtle content'),
@@ -102,6 +105,16 @@ describe('AASXGenerationModalComponent', () => {
     component.generate();
 
     expect(modelApiService.generateAASX).toHaveBeenCalled();
+    expect(dialogRef.close).toHaveBeenCalled();
+  });
+  it('generates and saves JSON with the appropriate file type and name', () => {
+    component.formatModel.set({format: 'json'});
+    component.generate();
+    expect(modelApiService.generateAASasJSON).toHaveBeenCalledWith('turtle content', undefined);
+    expect(TestBed.inject(FileSaverService).download).toHaveBeenCalledWith(
+      expect.objectContaining({type: 'application/json'}),
+      expect.stringMatching(/-aas\.json$/),
+    );
     expect(dialogRef.close).toHaveBeenCalled();
   });
 });

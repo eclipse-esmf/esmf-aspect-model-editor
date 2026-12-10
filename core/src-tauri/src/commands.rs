@@ -74,6 +74,16 @@ pub fn retry_backend_start(
     restart_backend(&app, &backend_state)
 }
 
+/// Restarts the running backend, e.g. to load installed or updated plugins.
+/// Runs on a worker thread because stopping the backend may take a few seconds.
+#[tauri::command]
+pub async fn reload_backend(
+    app: AppHandle,
+    backend_state: State<'_, BackendState>,
+) -> Result<BackendStatus, String> {
+    crate::backend::reload_backend(&app, &backend_state)
+}
+
 #[tauri::command]
 pub fn quit_app(app: AppHandle, backend_state: State<'_, BackendState>) {
     clean_up_backend(&backend_state);
@@ -83,32 +93,6 @@ pub fn quit_app(app: AppHandle, backend_state: State<'_, BackendState>) {
 #[tauri::command]
 pub fn open_external_link(link: String) -> Result<(), String> {
     open::that(&link).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn open_in_vscode_or_default(
-    vscode_url: String,
-    file_path: Option<String>,
-) -> Result<(), String> {
-    if open::that(&vscode_url).is_err() {
-        if let Some(path) = file_path {
-            #[cfg(target_os = "windows")]
-            {
-                std::process::Command::new("OpenWith.exe")
-                    .arg(&path)
-                    .spawn()
-                    .map_err(|e| e.to_string())?;
-                return Ok(());
-            }
-
-            #[cfg(not(target_os = "windows"))]
-            {
-                open::that(&path).map_err(|e| e.to_string())?;
-                return Ok(());
-            }
-        }
-    }
-    Ok(())
 }
 
 #[tauri::command]
@@ -529,12 +513,6 @@ mod tests {
         assert!(!is_print_window("main"));
         assert!(!is_print_window("window-1712345678901"));
         assert!(!is_print_window("blueprint-1"));
-    }
-
-    #[test]
-    fn test_open_in_vscode_or_default_handles_missing_file_path() {
-        let res = open_in_vscode_or_default("invalid_proto://bad-path".to_string(), None);
-        assert!(res.is_ok());
     }
 
     #[test]

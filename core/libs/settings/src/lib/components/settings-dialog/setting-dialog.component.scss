@@ -224,6 +224,11 @@
     margin-bottom: 12px;
     border-radius: 6px;
     background-color: color-mix(in srgb, var(--ame-primary, #7599c8) 12%, transparent);
+
+    &--experimental {
+      background-color: #fff1c2;
+      color: #6b4b00;
+    }
   }
 
   &__actions {

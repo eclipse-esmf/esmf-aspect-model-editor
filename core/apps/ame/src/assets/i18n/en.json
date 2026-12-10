@@ -48,6 +48,7 @@
     }
   },
   "notificationService": {
+    "fileSaveFailed": "Could not save {{fileName}}",
     "cannotDeleteEdgeTitle": "Cannot remove connection",
     "cannotDeleteEdgeMessage": "Connections of elements from an external namespace cannot be removed.",
     "cannotDeleteEdgeFilteredMessage": "Connections can only be removed while the model is not filtered.",
@@ -142,7 +143,7 @@
   "generateDocumentMenu": {
     "generateHtmlDocument": "Generate HTML documentation",
     "generateOpenapiSpecification": "Generate OpenAPI specification",
-    "generateAasxXml": "Generate AASX/XML"
+    "generateAasxXmlJson": "Generate AASX/XML/JSON"
   },
   "downloadJsonMenu": {
     "generateSampleJsonPayload": "Generate sample JSON payload",
@@ -166,7 +167,7 @@
     "cancel": "Cancel"
   },
   "generateAasxDialog": {
-    "title": "Generate AASX",
+    "title": "Generate AAS",
     "outputFileFormat": "Output file format",
     "generating": "Generating...",
     "cancel": "Cancel",
@@ -217,7 +218,10 @@
     "generateJsonPayload": "Generate JSON payload",
     "generateJsonSchema": "Generate JSON Schema",
     "waitAction": "Please wait until the action is finished!",
-    "noAspectTitle": "Load or create an Aspect Model before validating"
+    "noAspectTitle": "Load or create an Aspect Model before validating",
+    "generateSql": "Generate SQL",
+    "generateJsonLd": "Generate JSON-LD",
+    "generateParquetPayload": "Generate Parquet payload"
   },
   "helpDialog": {
     "startModeling": "Start modeling",
@@ -325,7 +329,13 @@
     "jsonPayloadPreview": "Sample JSON Payload preview",
     "failGenerateJsonSchema": "Failed to generate JSON Schema",
     "jsonSchemaPreview": "JSON Schema preview",
-    "noAspectTitle": "Load or create an Aspect Model before generating artefacts"
+    "noAspectTitle": "Load or create an Aspect Model before generating artefacts",
+    "failGenerateSql": "Failed to generate the SQL table definition",
+    "sqlPreview": "SQL table definition preview",
+    "sqlLanguageHint": "Language of the column comments",
+    "failGenerateJsonLd": "Failed to generate JSON-LD",
+    "jsonLdPreview": "JSON-LD preview",
+    "failGenerateParquetPayload": "Failed to generate the Parquet payload"
   },
   "previewDialog": {
     "cancel": "Cancel",
@@ -378,9 +388,15 @@
       "findElements": "Find elements",
       "copyFilePath": "Copy file path",
       "copiedFilePath": "File path copied to clipboard",
+      "copyGithubUrl": "Copy GitHub link",
+      "copiedGithubUrl": "GitHub link copied to clipboard",
       "delete": "Delete",
       "deleteNamespace": "Delete namespace version",
-      "namespaceMenu": "Open menu for namespace {{namespace}}"
+      "namespaceMenu": "Open menu for namespace {{namespace}}",
+      "renameFile": "Rename file…",
+      "newVersion": "Create new version…",
+      "renameNamespace": "Rename namespace…",
+      "newNamespaceVersion": "Create new namespace version…"
     },
     "elementList": {
       "title": "Element list",
@@ -416,7 +432,8 @@
         "ok": "Clear workspace",
         "success": "Workspace cleared",
         "successMessage": "{{count}} file(s) deleted.",
-        "successBackup": "{{count}} file(s) deleted. A backup was created in the workspace folder."
+        "successBackup": "{{count}} file(s) deleted. A backup was created in the workspace folder.",
+        "workspace": "Workspace"
       },
       "failed": "Deletion failed",
       "checkFailed": "References could not be checked. Nothing was deleted.",
@@ -428,7 +445,8 @@
         "namespaceOpenElsewhere": "A model of this namespace version is open in another window. Close it there before deleting the namespace version",
         "clearEmpty": "The workspace is empty",
         "clearOpenHere": "Close all workspace models in this window before clearing the workspace",
-        "clearOpenElsewhere": "Workspace models are open in another window. Close them there before clearing the workspace"
+        "clearOpenElsewhere": "Workspace models are open in another window. Close them there before clearing the workspace",
+        "readOnly": "Models of GitHub sources are read-only and cannot be deleted"
       }
     }
   },
@@ -440,7 +458,8 @@
     "ok": "OK",
     "node": {
       "systemConfiguration": "System Configuration",
-      "modelConfiguration": "Model Configuration"
+      "modelConfiguration": "Model Configuration",
+      "experimental": "Experimental"
     },
     "subNode": {
       "automatedWorkflow": "Automated Workflow",
@@ -466,6 +485,10 @@
       "displayDisambiguationLabelTooltip": "Displays labels on relationships that require disambiguation, e.g. Operation input/output, Characteristic Either left/right and Properties with notInPayload set.",
       "elementOrder": "Element order when saving",
       "elementOrderTooltip": "Defines the order of the elements in the saved Turtle file. Keeping the order of the file keeps Git diffs small. The order inside an element always follows the SAMM specification.",
+      "externalEditor": "Open in external editor",
+      "externalEditorTooltip": "The VS Code compatible editor used to open the workspace, folders, files and model elements. VS Code opens elements at the line where they are declared.",
+      "reloadExternalChanges": "Reload models automatically after external changes",
+      "reloadExternalChangesTooltip": "Reloads open models without unsaved changes right away when their files or files they reference are changed outside of the editor, e.g. in VS Code. When disabled, the editor asks once you return to it.",
       "elementOrderOptions": {
         "keepOrderAfterParent": "Keep order, insert new elements after their parent",
         "keepOrderAppend": "Keep order, append new elements at the end",
@@ -529,6 +552,10 @@
       "content": "The settings contain changes that have not been applied yet.",
       "keepEditing": "Keep editing",
       "discard": "Discard"
+    },
+    "experimental": {
+      "hint": "Features in testing, not final yet",
+      "notice": "This feature is experimental and not yet in its final stage. Behavior and plugin format may still change."
     }
   },
   "editorCanvas": {
@@ -867,7 +894,9 @@
     "sortAlphabetically": "Sort elements alphabetically",
     "sortAlphabeticallyDisabled": "Not available while the element order is defined by the formatter (Settings > Editor)",
     "sorted": "Elements sorted alphabetically. Save the model to write the new order to the file.",
-    "prefixes": "Manage prefixes"
+    "prefixes": "Manage prefixes",
+    "openInExternalEditor": "Open the element at the cursor in {{editor}} (Ctrl+click or Cmd+click opens the clicked element)",
+    "openElementInExternalEditor": "Open this element in {{editor}}"
   },
   "menu": {
     "file": {
@@ -888,7 +917,10 @@
       "saveToWorkspace": "Save to Workspace",
       "exportModel": "Export Model",
       "exportPackage": "Export Package",
-      "settings": "Settings..."
+      "openInExternalEditor": "Open in {{editor}}",
+      "openWorkspaceInExternalEditor": "Open Workspace in {{editor}}",
+      "settings": "Settings...",
+      "importAas": "Import Asset Administration Shell"
     },
     "view": {
       "label": "View",
@@ -923,9 +955,14 @@
       "htmlDocumentation": "HTML Documentation",
       "openApiSpecification": "OpenAPI Specification",
       "asyncApiSpecification": "AsyncAPI Specification",
-      "aasxXml": "AASX / XML",
+      "aasxXmlJson": "AASX / XML / JSON",
       "sampleJsonPayload": "Sample JSON Payload",
-      "jsonSchema": "JSON Schema"
+      "jsonSchema": "JSON Schema",
+      "diagram": "Diagram (SVG / PNG)",
+      "sql": "SQL Table Definition",
+      "jsonLd": "JSON-LD",
+      "sampleParquetPayload": "Sample Parquet Payload",
+      "javaClasses": "Java Classes"
     },
     "search": {
       "label": "Search",
@@ -977,5 +1014,363 @@
   },
   "dialog": {
     "close": "Close (Esc)"
+  },
+  "modelSources": {
+    "appliedImmediately": "Changes in this section are applied immediately.",
+    "loadError": "The model sources could not be loaded.",
+    "readOnlySave": "This model belongs to the read-only source \"{{source}}\" and cannot be changed. Models of GitHub sources can only be viewed.",
+    "workspaces": {
+      "title": "Workspaces",
+      "description": "Local folders containing your Aspect Models. The default workspace is always included.",
+      "hint": "If there are several workspaces, you choose the workspace when saving a new model. Existing models are always saved where they are.",
+      "defaultName": "{{name}} (default)",
+      "defaultLocked": "The default workspace cannot be removed",
+      "add": "Add workspace…",
+      "pickTitle": "Select a workspace folder",
+      "remove": "Remove workspace (the files stay on disk)",
+      "error": "Changing the workspaces failed",
+      "note": "The folder must follow the SAMM structure: namespace/version/model.ttl.",
+      "pendingAdd": "New",
+      "pendingRemoval": "Will be removed",
+      "undo": "Keep workspace",
+      "discard": "Discard",
+      "duplicate": "The folder \"{{name}}\" is already a workspace",
+      "applyHint": "Click Apply or OK to save the workspace changes.",
+      "applied": "Workspaces updated",
+      "desktopOnly": "Workspaces can only be added in the desktop app."
+    },
+    "github": {
+      "title": "GitHub sources",
+      "description": "Read-only Aspect Models from GitHub repositories, e.g. to reference models published by other teams.",
+      "hint": "Models from GitHub are read-only. You can see their elements in the sidebar and reference them, but not open or change them. Updates are only downloaded when you click \"Update\".",
+      "listTitle": "Repositories",
+      "empty": "No repositories added yet.",
+      "url": "Repository URL",
+      "urlHint": "Paste a link like https://github.com/owner/repo/tree/main/models",
+      "urlInvalid": "This is not a GitHub repository URL",
+      "refType": "Branch or tag",
+      "branch": "Branch",
+      "tag": "Tag",
+      "directory": "Folder in the repository",
+      "directoryHint": "Optional; the folder containing the namespaces",
+      "add": "Add",
+      "added": "GitHub source \"{{name}}\" added and downloaded",
+      "addError": "Adding the GitHub source failed",
+      "check": "Check for updates",
+      "checkError": "Checking for updates failed",
+      "sync": "Download again",
+      "synced": "\"{{name}}\" synchronized",
+      "syncError": "Synchronizing failed",
+      "updateError": "Changing the GitHub source failed",
+      "remove": "Remove source and local copy",
+      "removed": "GitHub source \"{{name}}\" removed",
+      "removeError": "Removing the GitHub source failed",
+      "upToDate": "\"{{name}}\" is up to date",
+      "updateFound": "An update is available for \"{{name}}\"",
+      "syncedInfo": "version {{sha}} from {{date}}",
+      "updateNotificationTitle": "Update available",
+      "updateNotificationMessage": "\"{{name}}\" has a newer version on GitHub. Click here to synchronize.",
+      "state": {
+        "notSynced": "not downloaded",
+        "upToDate": "up to date",
+        "updateAvailable": "update available",
+        "error": "error",
+        "disabled": "hidden"
+      },
+      "advanced": "Branch, tag and folder (branch: {{ref}})",
+      "checkAll": "Check for updates",
+      "updatesFound": "Updates available for {{count}} repositories",
+      "allUpToDate": "All repositories are up to date",
+      "more": "More actions",
+      "enable": "Show models",
+      "disable": "Hide models",
+      "action": {
+        "download": "Download",
+        "update": "Update",
+        "retry": "Try again"
+      },
+      "details": {
+        "branch": "Branch {{ref}}",
+        "tag": "Tag {{ref}}",
+        "folder": "Folder {{folder}}"
+      }
+    },
+    "token": {
+      "title": "Access token",
+      "hint": "Only needed for private repositories or many requests. It is stored in the keychain of your operating system.",
+      "label": "Personal access token",
+      "save": "Save token",
+      "delete": "Delete token",
+      "stored": "stored in keychain",
+      "session": "only for this session",
+      "none": "no token",
+      "saved": "Token for {{host}} stored in the keychain",
+      "savedSession": "Token for {{host}} is used until the application is closed (no keychain available)",
+      "saveError": "Storing the token failed",
+      "deleted": "Token for {{host}} deleted",
+      "deleteError": "Deleting the token failed",
+      "webHint": "In the browser version, set the environment variable GITHUB_TOKEN for the backend to access private repositories.",
+      "set": "Set token",
+      "replace": "Replace token",
+      "cancel": "Cancel"
+    },
+    "targetDialog": {
+      "title": "Save new model",
+      "content": "In which workspace should \"{{file}}\" be saved?",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "sidebar": {
+      "readOnlySource": "read-only, from GitHub {{name}}",
+      "workspaceSource": "workspace {{name}}",
+      "readOnlyBadge": "read-only",
+      "readOnlyOpen": "Models from GitHub can only be viewed. Click the file to see its elements.",
+      "emptySource": "No models in this source"
+    }
+  },
+  "refactoring": {
+    "elementMenu": {
+      "title": "Refactor",
+      "tooltip": "Refactor across all files",
+      "noSelection": "Select a single element to refactor it.",
+      "rename": "Rename everywhere…",
+      "move": "Move to another file…",
+      "usages": "Where is it used?",
+      "blocked": {
+        "notSaved": "Save the model in a workspace first.",
+        "readOnly": "Models of read-only sources cannot be changed.",
+        "external": "The element is defined in another file. Open that file to change it.",
+        "predefined": "Elements of the SAMM meta model cannot be changed."
+      }
+    },
+    "nameHint": {
+      "usedElsewhere": "Other files use this element. Renaming it here breaks them.",
+      "renameEverywhere": "Rename everywhere instead…"
+    },
+    "dialog": {
+      "title": {
+        "RENAME_ELEMENT": "Rename element",
+        "MOVE_ELEMENT": "Move element",
+        "RENAME_NAMESPACE": "Rename namespace",
+        "NEW_VERSION": "Create new version",
+        "RENAME_FILE": "Rename file",
+        "MOVE_FILE": "Move file"
+      },
+      "subject": {
+        "element": "Element {{name}} in {{namespace}}",
+        "file": "File {{name}} in {{namespace}}",
+        "namespace": "Namespace {{namespace}}",
+        "movedFile": "File {{name}} from {{namespace}} to {{target}}"
+      },
+      "field": {
+        "newElementName": "New name",
+        "newFileName": "New file name",
+        "namespace": "Namespace",
+        "version": "Version",
+        "targetFile": "Target file",
+        "targetFileHint": "An existing or a new file of the target namespace",
+        "targetWorkspace": "Target workspace",
+        "sourceWorkspace": "Same workspace"
+      },
+      "validation": {
+        "required": "This field is required",
+        "pattern": "The value has an invalid format",
+        "unchanged": "The value is unchanged",
+        "casing": "The first letter must keep its casing"
+      },
+      "increase": {
+        "MAJOR": "Major",
+        "MINOR": "Minor",
+        "MICRO": "Micro"
+      },
+      "preview": {
+        "button": "Preview",
+        "noChanges": "No files are affected.",
+        "created": "Created files ({{count}})",
+        "modified": "Changed files ({{count}})",
+        "removed": "Removed files ({{count}})",
+        "blocked": "Blocking files ({{count}})",
+        "notApplicable": "The refactoring cannot be applied.",
+        "unsaved": "Save or discard the changes of {{files}} first."
+      },
+      "progress": {
+        "step": "Step {{step}} of {{steps}}",
+        "LOADING": "Loading {{files}} files…",
+        "PLANNING": "Calculating the changes in {{files}} files…",
+        "WRITING": "Writing {{files}} files…"
+      },
+      "error": {
+        "conflict": "The refactoring conflicts with existing files.",
+        "locked": "Another refactoring is currently running.",
+        "notFound": "The element or file no longer exists.",
+        "failed": "The refactoring failed."
+      },
+      "cancel": "Cancel",
+      "apply": "Apply"
+    },
+    "usage": {
+      "title": "Usages of {{name}}",
+      "error": "The usages could not be loaded.",
+      "notSaved": "{{name}} is not saved in any workspace file yet. Save the model to see where it is used.",
+      "summary": "{{count}} usages in {{files}} files",
+      "filter": "Filter by element or file",
+      "noMatch": "No usage matches the filter.",
+      "otherFile": "Other file",
+      "open": "Open and select the element",
+      "readOnly": "Read-only source",
+      "none": "The element is not used anywhere.",
+      "unreadable": "Some files could not be read and were skipped.",
+      "close": "Close"
+    },
+    "notification": {
+      "applied": "{{description}}",
+      "undoHint": "Click here to undo.",
+      "reverted": "Undone: {{description}}",
+      "revertConflict": {
+        "title": "Files changed in the meantime",
+        "phrase": "Some files of \"{{description}}\" were changed afterwards. Undoing overwrites these changes.",
+        "ok": "Undo anyway",
+        "cancel": "Cancel"
+      },
+      "revertFailed": "The refactoring could not be undone."
+    },
+    "history": {
+      "title": "Refactoring history",
+      "tooltip": "Refactoring history",
+      "empty": "No refactorings have been applied yet.",
+      "error": "The refactoring history could not be loaded.",
+      "files": "{{created}} created, {{modified}} modified, {{removed}} removed",
+      "undo": "Undo",
+      "undoTooltip": "Restores all files touched by this refactoring",
+      "close": "Close"
+    },
+    "sync": {
+      "dirtyTabs": "Another window applied a refactoring that affects files with unsaved changes: {{files}}. Save or reload them to avoid overwriting the changes."
+    }
+  },
+  "quickFix": {
+    "action": "Quick fix",
+    "applied": "Quick fix applied",
+    "outdated": "The quick fix no longer matches the model. Validate the model again.",
+    "failed": "The quick fix could not be applied."
+  },
+  "generateDiagramDialog": {
+    "title": "Generate Diagram",
+    "language": "Language",
+    "format": "Format",
+    "generating": "Generate",
+    "failed": "Failed to generate the diagram",
+    "button": {
+      "cancel": "Cancel",
+      "download": "Download Diagram"
+    }
+  },
+  "generateJavaDialog": {
+    "title": "Generate Java Classes",
+    "packageName": "Java package",
+    "packageNameHint": "Leave empty to derive the package from the namespace",
+    "packageNameError": "Enter dot-separated Java identifiers, e.g. com.example.movement",
+    "jacksonAnnotations": "Jackson annotations",
+    "jacksonAnnotationsTooltip": "Annotates the classes for JSON (de-)serialization with Jackson",
+    "staticMetaModel": "Static meta model",
+    "staticMetaModelTooltip": "Adds Meta classes for type-safe access to the structure of the model",
+    "generating": "Generating Java classes",
+    "failed": "Failed to generate the Java classes",
+    "button": {
+      "cancel": "Cancel",
+      "download": "Download ZIP"
+    }
+  },
+  "generateSqlDialog": {
+    "title": "Generate SQL Table Definition",
+    "dialect": "SQL dialect",
+    "dialects": {
+      "POSTGRESQL": "PostgreSQL",
+      "DATABRICKS": "Databricks"
+    },
+    "button": {
+      "cancel": "Cancel",
+      "generate": "Generate"
+    }
+  },
+  "aasImport": {
+    "title": "Import Asset Administration Shell",
+    "workspace": "Workspace",
+    "models": "Aspect Models",
+    "exists": "exists already",
+    "conflictHint": "Existing files are not overwritten. Choose another workspace or remove the files first.",
+    "empty": "The file contains no Aspect Models.",
+    "previewFailed": "The file could not be read as an Asset Administration Shell.",
+    "conflict": "Some files were created in the meantime. Nothing was imported.",
+    "importFailed": "The import failed.",
+    "cancel": "Cancel",
+    "import": "Import",
+    "imported": "{{count}} Aspect Model(s) imported"
+  },
+  "plugins": {
+    "menuTitle": "Plugins",
+    "settings": {
+      "title": "Plugins",
+      "description": "Extend the editor with plugins, e.g. importers for other formats.",
+      "trustHint": "Plugins run with the same rights as the editor and can read and change all your files. Only install plugins from sources you trust.",
+      "installHint": "Select the plugin archive (.zip). Installed plugins are started with the next start of the backend.",
+      "install": "Install plugin…",
+      "installed": "Plugin \"{{name}}\" {{version}} installed",
+      "installError": "Installing the plugin failed",
+      "notAnArchive": "\"{{name}}\" is not a plugin archive (.zip)",
+      "loadError": "The plugins could not be loaded.",
+      "listTitle": "Installed plugins",
+      "empty": "No plugins installed yet.",
+      "more": "More actions",
+      "enable": "Enable",
+      "disable": "Disable",
+      "remove": "Remove",
+      "removed": "Plugin \"{{name}}\" removed",
+      "removeError": "Removing the plugin failed",
+      "updateError": "Changing the plugin failed",
+      "restartHint": "Restart the backend to apply the plugin changes. Unsaved models stay open.",
+      "restartManualHint": "Restart the backend to apply the plugin changes.",
+      "restart": "Restart backend",
+      "restarted": "Backend restarted, the plugins are up to date",
+      "restartError": "The backend could not be restarted.",
+      "state": {
+        "active": "Active",
+        "failed": "Failed",
+        "inactive": "Not running",
+        "disabled": "Disabled",
+        "pending": "Restart required"
+      }
+    },
+    "toolbar": {
+      "tooltip": "Commands of the installed plugins"
+    },
+    "runtime": {
+      "notRunning": "The plugin \"{{name}}\" is not running. Check it in the settings under Plugins.",
+      "loadError": "The plugin \"{{name}}\" could not be opened",
+      "versionChanged": "Restart the application to use version {{version}} of the plugin \"{{name}}\".",
+      "openError": "The model of the plugin could not be opened",
+      "noModel": "Open an Aspect Model to use this command.",
+      "saveError": "The file of the plugin could not be saved"
+    }
+  },
+  "externalEditor": {
+    "openIn": "Open in {{editor}}",
+    "openFolderIn": "Open folder in {{editor}}",
+    "openSourceIn": "Open source folder in {{editor}}",
+    "notSavedTitle": "Model not in workspace",
+    "notSavedMessage": "Save the model to the workspace first.",
+    "errorTitle": "Could not open {{editor}}",
+    "errorMessage": "{{editor}} could not be opened. Make sure it is installed."
+  },
+  "externalChanges": {
+    "reloaded": "Reloaded after external changes: {{files}}",
+    "reloadDialog": {
+      "title": "Files changed outside of the editor",
+      "message": "These open models are affected by changes outside of the editor, to themselves or to files they reference: {{files}}",
+      "unsaved": "Your unsaved changes in these models are discarded when reloading: {{files}}",
+      "question": "Reload them now?",
+      "reload": "Reload",
+      "keep": "Keep current state"
+    }
   }
 }
