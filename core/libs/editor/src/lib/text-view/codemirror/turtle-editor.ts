@@ -19,6 +19,7 @@ import {Diagnostic, lintGutter, lintKeymap, setDiagnostics} from '@codemirror/li
 import {highlightSelectionMatches, openSearchPanel, search, searchKeymap} from '@codemirror/search';
 import {Compartment, EditorState} from '@codemirror/state';
 import {Decoration, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers} from '@codemirror/view';
+import {elementActivation} from './turtle-element-activation';
 import {turtle, turtleEditorTheme} from './turtle-language';
 import {TextProblem} from './turtle-text.utils';
 
@@ -30,11 +31,23 @@ export interface TurtleEditor {
   setProblems(problems: TextProblem[]): void;
   setTargetLine(targetLine: number | null): void;
   openSearch(): void;
+  /** The document offset of the cursor. */
+  cursorOffset(): number;
   destroy(): void;
 }
 
+export interface TurtleEditorOptions {
+  /**
+   * Called with the document offset clicked with Ctrl (Cmd on macOS) held or of the definition whose gutter icon was
+   * clicked. While the modifier is held, the element under the mouse is shown as a link.
+   */
+  onElementActivate?: (offset: number) => void;
+  /** The tooltip of the gutter icon next to each element definition. */
+  activateTitle?: string;
+}
+
 /** Creates a read-only Turtle editor inside the given element. */
-export function createTurtleEditor(parent: HTMLElement, content: string): TurtleEditor {
+export function createTurtleEditor(parent: HTMLElement, content: string, options: TurtleEditorOptions = {}): TurtleEditor {
   const targetLineDecoration = new Compartment();
   const view = new EditorView({
     parent,
@@ -55,6 +68,7 @@ export function createTurtleEditor(parent: HTMLElement, content: string): Turtle
         turtle(),
         turtleEditorTheme,
         targetLineDecoration.of([]),
+        options.onElementActivate ? elementActivation(options.onElementActivate, options.activateTitle ?? '') : [],
       ],
     }),
   });
@@ -95,6 +109,10 @@ export function createTurtleEditor(parent: HTMLElement, content: string): Turtle
     openSearch(): void {
       view.focus();
       openSearchPanel(view);
+    },
+
+    cursorOffset(): number {
+      return view.state.selection.main.head;
     },
 
     destroy(): void {
